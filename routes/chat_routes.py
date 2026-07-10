@@ -48,7 +48,40 @@ logger = logging.getLogger(__name__)
 
 # Track active streams for partial-save safety net
 _active_streams: Dict[str, dict] = {}
-_IMAGE_MODEL_PREFIXES = ("gpt-image", "dall-e", "chatgpt-image")
+_IMAGE_MODEL_PREFIXES = (
+    "gpt-image",
+    "dall-e",
+    "chatgpt-image",
+    "flux",
+    "qwen-image",
+    "imagen",
+    "models/imagen",
+)
+_VIDEO_MODEL_HINTS = (
+    "text-to-video",
+    "image-to-video",
+    "video-generation",
+    "t2v",
+    "i2v",
+    "veo-",
+    "sora",
+    "wan2",
+    "wanx",
+    "wan-ai",
+    "kling",
+    "runway",
+    "luma",
+    "vidu",
+    "pixverse",
+    "hailuo",
+    "happyhorse",
+)
+_MEDIA_RESULT_KEYS = (
+    "media_url", "media_id", "media_type", "media_prompt", "media_model",
+    "media_size", "media_quality", "media_files",
+    "image_url", "image_id", "image_prompt", "image_model", "image_size",
+    "image_quality",
+)
 
 
 def _stream_set(session_id: str, **fields) -> None:
@@ -163,6 +196,40 @@ def _resolve_request_workspace(request, raw_value) -> tuple:
     return workspace, (requested if not workspace else "")
 
 
+_WORKSPACE_FILE_EXT = (
+    r"(?:py|pyw|js|mjs|cjs|ts|tsx|jsx|java|kt|kts|xml|json|jsonc|toml|"
+    r"ya?ml|txt|md|css|scss|html?|gradle|properties|lock|sh|bash|ps1|"
+    r"bat|cmd|sql|rs|go|c|cc|cpp|h|hpp|cs|rb|php|lua)"
+)
+_WORKSPACE_LOCAL_PATH_RE = re.compile(
+    rf"(?:[A-Za-z]:[\\/][^\s`'\"<>]+|(?:\.{{1,2}}[\\/]|~[\\/]|/)[^\s`'\"<>]+|"
+    rf"(?:[\w.-]+[\\/])+[^\s`'\"<>]+|\b[\w.-]+\.{_WORKSPACE_FILE_EXT}\b)"
+)
+_WORKSPACE_FILE_ACTION_RE = re.compile(
+    r"\b(?:open|read|show|list|browse|inspect|check|search|find|edit|modify|"
+    r"change|write|save|create|delete|remove|rename|move|fix|update|patch|refactor|"
+    r"build|run|test|look\s+(?:at|in|through)|work\s+on)\b",
+    re.I,
+)
+_WORKSPACE_FILE_TARGET_RE = re.compile(
+    r"\b(?:files?|folders?|director(?:y|ies)|repo|repository|project|workspace|"
+    r"codebase|source|tree|path)\b",
+    re.I,
+)
+
+
+def _message_mentions_workspace_files(message: Any) -> bool:
+    text = str(message or "")
+    if not text.strip():
+        return False
+    if _WORKSPACE_LOCAL_PATH_RE.search(text):
+        return True
+    return bool(
+        _WORKSPACE_FILE_ACTION_RE.search(text)
+        and _WORKSPACE_FILE_TARGET_RE.search(text)
+    )
+
+
 def _session_url_matches_endpoint(session_url: str, endpoint_base: str) -> bool:
     if not session_url or not endpoint_base:
         return False
@@ -238,7 +305,10 @@ def _is_image_generation_session(sess, owner: str | None = None) -> bool:
     models into the image-generation path.
     """
     model = (getattr(sess, "model", "") or "").strip()
+    model_l = model.lower()
     if any(model.lower().startswith(prefix) for prefix in _IMAGE_MODEL_PREFIXES):
+        return True
+    if "image" in model_l and any(term in model_l for term in ("gemini", "qwen", "flux", "imagen")):
         return True
 
     endpoint_url = (getattr(sess, "endpoint_url", "") or "").strip()
@@ -266,13 +336,169 @@ def _is_image_generation_session(sess, owner: str | None = None) -> bool:
     return False
 
 
+def _is_video_generation_session(sess) -> bool:
+    """Whether the selected session model is explicitly a video model."""
+    model = (getattr(sess, "model", "") or "").strip().lower()
+    if model.startswith("models/"):
+        model = model.split("/", 1)[1]
+    if not model or "embedding" in model:
+        return False
+    if "wan2.7-image" in model or "wan2-7-image" in model:
+        return False
+    if "minimax" in model and "video" in model:
+        return True
+    return any(hint in model for hint in _VIDEO_MODEL_HINTS) or (
+        "video" in model and not model.startswith("gpt-image")
+    )
+
+
+def _looks_like_existing_media_question(message: str) -> bool:
+    text = " ".join((message or "").lower().split())
+    if not text:
+        return False
+    media = r"(?:image|picture|pic|photo|photograph|screenshot|screen\s*shot|gallery|photos)"
+    reference = r"(?:above|attached|uploaded|shown|visible|this|that|the|previous|last|my)"
+    observe = r"(?:see|view|look\s+at|access|inspect|describe|analy[sz]e|read|check|recognize|tell\s+me)"
+    if re.search(rf"\b(?:can|could|do|did)\s+you\b.{{0,80}}\b{observe}\b.{{0,120}}\b{media}\b", text):
+        return True
+    if re.search(rf"\b{observe}\b.{{0,80}}\b{reference}\s+{media}\b", text):
+        return True
+    if re.search(rf"\b{media}\s+{reference}\b", text) and re.search(r"\b(?:can|could|do|did|what|who|where|why|how|is|are)\b", text):
+        return True
+    if re.search(rf"\b(?:what(?:'s| is)|who|where|why|how)\b.{{0,120}}\b(?:in|on|inside|shown|visible)\b.{{0,80}}\b{media}\b", text):
+        return True
+    return False
+
+
+def _content_part_is_image(part: Any) -> bool:
+    if not isinstance(part, dict):
+        return False
+    ptype = str(part.get("type") or "").lower()
+    if ptype in {"image", "image_url", "input_image"}:
+        return True
+    if "image" in ptype:
+        return True
+    return any(key in part for key in ("image", "image_url", "input_image"))
+
+
+def _messages_have_image_content(messages: list | None) -> bool:
+    """True when the actual LLM payload contains image content blocks."""
+    for item in messages or []:
+        content = item.get("content") if isinstance(item, dict) else getattr(item, "content", None)
+        if isinstance(content, list) and any(_content_part_is_image(part) for part in content):
+            return True
+    return False
+
+
+def _resolve_configured_vision_primary_candidate(owner: str | None = None) -> list:
+    try:
+        from src.settings import get_user_setting, load_settings
+        from src.endpoint_resolver import resolve_endpoint_by_id
+
+        settings = load_settings()
+        owner_key = owner or ""
+        endpoint_id = (get_user_setting("vision_endpoint_id", owner_key, settings.get("vision_endpoint_id", "")) or "").strip()
+        model = (get_user_setting("vision_model", owner_key, settings.get("vision_model", "")) or "").strip()
+        if not endpoint_id:
+            return []
+        resolved = resolve_endpoint_by_id(endpoint_id, model, owner=owner)
+        return [resolved] if resolved else []
+    except Exception as e:
+        logger.debug("Could not resolve configured vision primary candidate: %s", e)
+        return []
+
+
+def _resolve_auto_vision_fallback_candidates(owner: str | None = None, limit: int = 3) -> list:
+    """Find enabled vision-capable chat endpoints when no explicit chain exists."""
+    try:
+        from src.endpoint_resolver import resolve_auto_vision_candidates
+        return resolve_auto_vision_candidates(owner=owner, limit=limit)
+    except Exception as e:
+        logger.debug("Could not resolve auto vision fallback candidates: %s", e)
+        return []
+
+
+def _resolve_chat_stream_fallback_candidates(messages: list | None, owner: str | None = None) -> list:
+    """Resolve fallbacks for this stream.
+
+    Image-attached turns should try configured vision fallbacks before generic
+    chat fallbacks. Otherwise an incompatible regional vision endpoint can 400
+    with no usable recovery path even though the user has a working vision
+    model configured.
+    """
+    candidates = []
+    if _messages_have_image_content(messages):
+        candidates.extend(_resolve_configured_vision_primary_candidate(owner=owner))
+        try:
+            from src.endpoint_resolver import resolve_vision_fallback_candidates
+            candidates.extend(resolve_vision_fallback_candidates(owner=owner))
+        except Exception as e:
+            logger.debug("Could not resolve vision fallback candidates: %s", e)
+        candidates.extend(_resolve_auto_vision_fallback_candidates(owner=owner))
+    try:
+        from src.endpoint_resolver import resolve_chat_fallback_candidates
+        candidates.extend(resolve_chat_fallback_candidates(owner=owner))
+    except Exception as e:
+        logger.debug("Could not resolve chat fallback candidates: %s", e)
+    return candidates
+
+
+def _should_prefer_vision_fallback(messages: list | None, sess, fallback_candidates: list | None) -> bool:
+    """Selected vision model first; otherwise route image turns to vision fallback."""
+    if not fallback_candidates or not _messages_have_image_content(messages):
+        return False
+    try:
+        from src.chat_helpers import model_supports_vision
+        return not model_supports_vision(
+            getattr(sess, "model", "") or "",
+            getattr(sess, "endpoint_url", "") or "",
+        )
+    except Exception:
+        return True
+
+
+def _direct_media_request_for_session(
+    sess,
+    message: str,
+    messages: list | None,
+    owner: str | None = None,
+) -> tuple[str, str] | None:
+    if _looks_like_existing_media_question(message):
+        return None
+    if _is_video_generation_session(sess):
+        return "video", message or ""
+    if _is_image_generation_session(sess, owner=owner):
+        return "image", message or ""
+    return None
+
+
+async def _generate_direct_media(kind: str, prompt: str, session_id: str, owner: str | None) -> dict:
+    if kind == "image":
+        from src.ai_interaction import do_generate_image
+        from src.runcomfy_media import generate_runcomfy_media, wants_runcomfy_media
+
+        if wants_runcomfy_media(prompt):
+            return await generate_runcomfy_media("image", prompt, owner=owner, session_id=session_id)
+        return await do_generate_image(prompt, session_id, owner=owner)
+
+    from src.runcomfy_media import generate_runcomfy_media
+    media_kind = "music" if kind == "audio" else kind
+
+    return await generate_runcomfy_media(
+        media_kind,
+        prompt,
+        owner=owner,
+        session_id=session_id,
+    )
+
+
 def _recover_empty_session_model(sess, session_id: str, owner: str | None = None) -> bool:
     """Re-populate sess.model from the matching endpoint's cached models.
 
     Covers the window between endpoint setup and the first chat send: the
     picker showed a model in the dropdown but the session record never got
     written (Issue #587 — UI uses the cached endpoint list, not s.model).
-    For ChatGPT Subscription, also repairs stale OpenAI API model names such as
+    For Codex Subscription, also repairs stale OpenAI API model names such as
     ``gpt-5`` that are not accepted by the Codex-backed ChatGPT account route.
     """
     current_model = (getattr(sess, "model", "") or "").strip()
@@ -338,7 +564,7 @@ def _recover_empty_session_model(sess, session_id: str, owner: str | None = None
                             db.commit()
                 except Exception:
                     live_models = []
-            # ChatGPT Subscription recovery must use the live Codex catalog.
+            # Codex Subscription recovery must use the live Codex catalog.
             # Cached rows are only trusted above to avoid revalidating a model
             # that is already present in the visible picker list.
             cached = live_models
@@ -596,7 +822,18 @@ def setup_chat_routes(
         # shell disabled).
         auto_escalated = False
         _tool_intent = _classify_tool_intent(message) if isinstance(message, str) else None
-        if chat_mode == "chat" and _tool_intent and _tool_intent.needs_tools:
+        _explicit_web_intent = bool(
+            _tool_intent
+            and _tool_intent.needs_tools
+            and _tool_intent.category == "web"
+        )
+        if chat_mode == "chat" and workspace and _message_mentions_workspace_files(message):
+            chat_mode = "agent"
+            logger.info(
+                "chat→agent workspace-file escalation: workspace=%s",
+                workspace,
+            )
+        elif chat_mode == "chat" and _tool_intent and _tool_intent.needs_tools:
             chat_mode = "agent"
             auto_escalated = True
             logger.info(
@@ -707,6 +944,7 @@ def setup_chat_routes(
                 and _is_contextual_web_followup(message, sess)
             ):
                 _tool_intent = ToolIntent(True, "web", "contextual web lookup follow-up")
+                _explicit_web_intent = True
                 chat_mode = "agent"
                 auto_escalated = True
                 logger.info(
@@ -939,7 +1177,7 @@ def setup_chat_routes(
             if not _privs.get("can_use_documents", True):
                 disabled_tools.update({"create_document", "edit_document", "update_document", "suggest_document"})
             if not _privs.get("can_generate_images", True):
-                disabled_tools.add("generate_image")
+                disabled_tools.update({"generate_image", "generate_video", "generate_music", "runcomfy_media"})
             if not _privs.get("can_manage_memory", True):
                 disabled_tools.update({"manage_memory", "manage_skills"})
             if not _privs.get("can_use_research", True):
@@ -965,7 +1203,7 @@ def setup_chat_routes(
         # the heavy "do things on the computer" tools — otherwise the model
         # tries to shell out for a request that never needed it, then fails
         # (and looks broken when the shell is disabled).
-        if auto_escalated:
+        if auto_escalated and ((_tool_intent.category if _tool_intent else "") != "files"):
             disabled_tools.update({
                 "bash", "python", "read_file", "write_file", "builtin_browser",
             })
@@ -981,7 +1219,7 @@ def setup_chat_routes(
                 "chat_with_model", "create_session", "list_sessions",
                 "send_to_session",
                 "pipeline", "manage_session", "manage_memory", "list_models",
-                "generate_image", "ui_control",
+                "generate_image", "generate_video", "generate_music", "runcomfy_media", "ui_control",
             }
             disabled_tools.update(_compare_strip)
             # In chat mode compare, disable ALL agent tools (no bash, python, file ops)
@@ -1184,14 +1422,13 @@ def setup_chat_routes(
             thinking_response = ""
             last_metrics = None
 
-            # Configured fallback chain for the default chat model. Tried in
-            # order if the session's primary model fails before producing
-            # output. Resolved once per request.
-            try:
-                from src.endpoint_resolver import resolve_chat_fallback_candidates
-                _fallback_candidates = resolve_chat_fallback_candidates(owner=_user)
-            except Exception:
-                _fallback_candidates = []
+            # Configured fallback chain. Image-attached turns try vision
+            # fallbacks first, then generic chat fallbacks. Tried in order if
+            # the session's primary model fails before producing output.
+            _fallback_candidates = _resolve_chat_stream_fallback_candidates(
+                messages,
+                owner=_user,
+            )
 
             # Send model name early so the frontend can show it during streaming
             _model_suffix = "Research" if effective_do_research else None
@@ -1202,39 +1439,76 @@ def setup_chat_routes(
                 _model_info["character_name"] = ctx.preset.character_name
             yield f'data: {json.dumps(_model_info)}\n\n'
 
-            if _is_image_generation_session(sess, owner=_user):
+            _direct_media_request = _direct_media_request_for_session(sess, message or "", messages, owner=_user)
+            _direct_media_kind = _direct_media_request[0] if _direct_media_request else None
+            if _direct_media_kind:
                 from src.settings import get_setting
-                if tool_policy.blocks("generate_image"):
-                    _blocked_msg = tool_policy.reason_for("generate_image")
+                _media_tool = {
+                    "image": "generate_image",
+                    "video": "generate_video",
+                    "music": "generate_music",
+                    "audio": "generate_music",
+                }.get(_direct_media_kind, "generate_image")
+                if tool_policy.blocks(_media_tool):
+                    _blocked_msg = tool_policy.reason_for(_media_tool)
                     yield f'data: {json.dumps({"delta": _blocked_msg})}\n\n'
                     yield "data: [DONE]\n\n"
                     _active_streams.pop(session, None)
                     return
-                if not get_setting("image_gen_enabled", True):
+                if _direct_media_kind == "image" and not get_setting("image_gen_enabled", True):
                     yield f'data: {json.dumps({"delta": "Image generation is disabled by the administrator."})}\n\n'
                     yield "data: [DONE]\n\n"
                     _active_streams.pop(session, None)
                     return
-                from src.ai_interaction import do_generate_image
                 _user_msg = message or ""
-                yield f'data: {json.dumps({"type": "tool_start", "tool": "generate_image", "command": _user_msg[:100]})}\n\n'
+                yield f'data: {json.dumps({"type": "tool_start", "tool": _media_tool, "command": _user_msg[:100]})}\n\n'
                 yield ": heartbeat\n\n"
-                _img_result = await do_generate_image(f"{_user_msg}\n{sess.model}", session, owner=_user)
-                _img_output = _img_result.get("results", _img_result.get("error", ""))
-                _img_tool_data = {"type": "tool_output", "tool": "generate_image", "command": _user_msg[:100], "output": _img_output, "exit_code": 0 if "error" not in _img_result else 1}
-                for _k in ("image_url", "image_id", "image_prompt", "image_model", "image_size", "image_quality"):
-                    if _k in _img_result:
-                        _img_tool_data[_k] = _img_result[_k]
-                yield f'data: {json.dumps(_img_tool_data)}\n\n'
-                _desc = _img_result.get("results", _img_result.get("error", "Image generation complete"))
+                _media_request_text = (_direct_media_request[1] if _direct_media_request else _user_msg) or _user_msg
+                if _media_request_text != _user_msg:
+                    _media_prompt = json.dumps({"prompt": _media_request_text})
+                elif (
+                    (_direct_media_kind == "image" and _is_image_generation_session(sess, owner=_user))
+                    or (_direct_media_kind == "video" and _is_video_generation_session(sess))
+                ):
+                    _media_prompt = f"{_user_msg}\n{sess.model}"
+                else:
+                    _media_prompt = _user_msg
+                _media_task = asyncio.create_task(_generate_direct_media(_direct_media_kind, _media_prompt, session, _user))
+                _media_started = time.monotonic()
+                while not _media_task.done():
+                    await asyncio.sleep(10)
+                    if _media_task.done():
+                        break
+                    _elapsed = int(time.monotonic() - _media_started)
+                    _progress_tail = (
+                        f"Waiting on {_media_tool.replace('_', ' ')} backend... "
+                        f"{_elapsed}s elapsed. Veo jobs can take up to 6 minutes during peak hours."
+                    )
+                    yield f'data: {json.dumps({"type": "tool_progress", "tool": _media_tool, "tail": _progress_tail})}\n\n'
+                    yield f": heartbeat {_elapsed}\n\n"
+                _media_result = await _media_task
+                _media_output = _media_result.get("results", _media_result.get("output", _media_result.get("error", "")))
+                _exit_code = 0 if "error" not in _media_result else 1
+                _media_tool_data = {
+                    "type": "tool_output",
+                    "tool": _media_tool,
+                    "command": _user_msg[:100],
+                    "output": _media_output,
+                    "exit_code": _exit_code,
+                }
+                for _k in _MEDIA_RESULT_KEYS:
+                    if _k in _media_result:
+                        _media_tool_data[_k] = _media_result[_k]
+                yield f'data: {json.dumps(_media_tool_data)}\n\n'
+                _desc = _media_result.get("results", _media_result.get("output", _media_result.get("error", f"{_direct_media_kind.title()} generation complete")))
                 full_response = _desc
                 yield f'data: {json.dumps({"delta": _desc})}\n\n'
                 # Save to session history
                 if not incognito:
-                    _ev = {"round": 1, "tool": "generate_image", "command": _user_msg[:100], "output": _img_output, "exit_code": 0 if "error" not in _img_result else 1}
-                    for _ek in ("image_url", "image_id", "image_prompt", "image_model", "image_size", "image_quality"):
-                        if _img_result.get(_ek):
-                            _ev[_ek] = _img_result[_ek]
+                    _ev = {"round": 1, "tool": _media_tool, "command": _user_msg[:100], "output": _media_output, "exit_code": _exit_code}
+                    for _ek in _MEDIA_RESULT_KEYS:
+                        if _media_result.get(_ek):
+                            _ev[_ek] = _media_result[_ek]
                     sess.add_message(ChatMessage("assistant", full_response, metadata={"tool_events": [_ev], "model": sess.model}))
                     session_manager.save_sessions()
                 yield f'data: {json.dumps({"type": "metrics", "data": {"total_time": 0}})}\n\n'
@@ -1248,7 +1522,10 @@ def setup_chat_routes(
                 _actual_model = None
                 # ── Chat mode: call stream_llm directly, NO tools, NO document access ──
                 try:
-                    _chat_candidates = [(sess.endpoint_url, sess.model, sess.headers)] + _fallback_candidates
+                    if _should_prefer_vision_fallback(messages, sess, _fallback_candidates):
+                        _chat_candidates = _fallback_candidates + [(sess.endpoint_url, sess.model, sess.headers)]
+                    else:
+                        _chat_candidates = [(sess.endpoint_url, sess.model, sess.headers)] + _fallback_candidates
                     async for chunk in stream_llm_with_fallback(
                         _chat_candidates,
                         messages,
@@ -1393,21 +1670,16 @@ def setup_chat_routes(
                 try:
                     from src.settings import get_setting
                     from src.agent_tools import MAX_AGENT_ROUNDS as _DEFAULT_ROUNDS
-                    # Per-message tool budget from settings; guard defensively in
-                    # case settings.json was hand-edited to a non-numeric value
-                    # (the HTTP admin endpoint validates, but direct edits bypass
-                    # it). 0 = unlimited, matching auth_routes set_settings().
+                    _tool_budget = int(get_setting("agent_max_tool_calls", 0))
+                    # Per-message round cap from settings; 0 means unlimited.
+                    # Clamp defensively in case settings.json was hand-edited
+                    # to a bad value.
                     try:
-                        _tool_budget = int(get_setting("agent_max_tool_calls", 0))
-                    except (TypeError, ValueError):
-                        _tool_budget = 0
-                    # Per-message round cap from settings; clamp defensively in
-                    # case settings.json was hand-edited to a bad value.
-                    try:
-                        _max_rounds = int(get_setting("agent_max_rounds", _DEFAULT_ROUNDS) or _DEFAULT_ROUNDS)
+                        _raw_max_rounds = get_setting("agent_max_rounds", 0)
+                        _max_rounds = 0 if _raw_max_rounds in (None, "") else int(_raw_max_rounds)
                     except (TypeError, ValueError):
                         _max_rounds = _DEFAULT_ROUNDS
-                    _max_rounds = max(1, min(_max_rounds, 200))
+                    _max_rounds = 0 if _max_rounds <= 0 else min(_max_rounds, 200)
 
                     _forced_tools = None
                     if _explicit_web_intent:
@@ -1433,6 +1705,7 @@ def setup_chat_routes(
                         tool_policy=tool_policy,
                         owner=_user,
                         fallbacks=_fallback_candidates,
+                        prefer_fallbacks_first=_should_prefer_vision_fallback(messages, sess, _fallback_candidates),
                         plan_mode=plan_mode,
                         approved_plan=approved_plan or None,
                         workspace=workspace or None,

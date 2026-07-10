@@ -1,9 +1,62 @@
 {
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/pewdiepie-archdaemon/odysseus.git"
-  },
-  "devDependencies": {
-    "@antithesishq/bombadil": "^0.6.1"
-  }
+    "name":  "odysseus",
+    "version":  "1.0.8",
+    "main":  "main.js",
+    "scripts":  {
+                    "start":  "electron .",
+                    "pack":  "electron-builder --dir",
+                    "dist":  "electron-builder"
+                },
+    "repository":  {
+                       "type":  "git",
+                       "url":  "https://github.com/falabellamichael/Odysseus-Simple-Signal.git"
+                   },
+    "devDependencies":  {
+                            "@antithesishq/bombadil":  "^0.3.2",
+                            "electron":  "^42.4.0",
+                            "electron-builder":  "^26.15.3",
+                            "wait-on":  "^9.0.10"
+                        },
+    "dependencies":  {
+                         "@anthropic-ai/sdk":  "^0.98.0"
+                     },
+    "build":  {
+                  "compression":  "maximum",
+                  "electronLanguages":  [
+                                            "en-US"
+                                        ],
+                  "directories":  {
+                                      "output":  "electron-dist"
+                                  },
+                  "files":  [
+                                "main.js",
+                                "startup-preload.js",
+                                "package.json",
+                                "node_modules/**/*"
+                            ],
+                  "productName":  "Simple Signal",
+                  "artifactName":  "Simple-Signal-Standalone-Setup-${version}.${ext}",
+                  "extraFiles":  [
+                                     "app.py",
+                                     "core/**/*",
+                                     "routes/**/*",
+                                     "src/**/*",
+                                     "services/**/*",
+                                     "config/**/*",
+                                     "static/**/*",
+                                     "mcp_servers/**/*",
+                                     "integrations/**/*",
+                                     "companion/**/*",
+                                     "scripts/**/*",
+                                     "connect-android-pc.bat",
+                                     "launch-windows.ps1",
+                                     "requirements.txt",
+                                     "setup.py",
+                                     ".env.example"
+                                 ],
+                  "win":  {
+                              "target":  "nsis"
+                          },
+                  "appId":  "com.odysseus.simplesignal"
+              }
 }

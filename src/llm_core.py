@@ -975,8 +975,8 @@ def _provider_label(url: str) -> str:
     if _host_match(url, "opencode.ai/zen/go"): return "OpenCode Go"
     if _host_match(url, "opencode.ai/zen"): return "OpenCode Zen"
     if _host_match(url, "groq.com"): return "Groq"
-    from src.chatgpt_subscription import is_chatgpt_subscription_base
-    if is_chatgpt_subscription_base(url): return "ChatGPT Subscription"
+    from src.chatgpt_subscription import CHATGPT_SUBSCRIPTION_LABEL, is_chatgpt_subscription_base
+    if is_chatgpt_subscription_base(url): return CHATGPT_SUBSCRIPTION_LABEL
     from src.copilot import is_copilot_base
     if is_copilot_base(url): return "GitHub Copilot"
     if _host_match(url, "cerebras.ai"):
@@ -985,6 +985,8 @@ def _provider_label(url: str) -> str:
     if _host_match(url, "deepseek.com"): return "DeepSeek"
     if _host_match(url, "nvidia.com"): return "NVIDIA"
     if _host_match(url, "googleapis.com"): return "Google"
+    if _host_match(url, "dashscope.aliyuncs.com"): return "DashScope"
+    if _host_match(url, "aliyuncs.com"): return "Alibaba Model Studio"
     if _host_match(url, "together.xyz", "together.ai"): return "Together"
     if _host_match(url, "fireworks.ai"): return "Fireworks"
     if _host_match(url, "kimi.com"):
@@ -1068,7 +1070,7 @@ def _build_chatgpt_responses_payload(
     }
     if not _restricts_temperature(model):
         payload["temperature"] = temperature
-    # ChatGPT Subscription Codex API does not support max_output_tokens —
+    # Codex Subscription API does not support max_output_tokens —
     # passing it returns HTTP 400 "Unsupported parameter: max_output_tokens".
     # Do not include it in the payload.
     return payload
@@ -1076,9 +1078,9 @@ def _build_chatgpt_responses_payload(
 
 def _format_chatgpt_subscription_error(status_code: int, text: str) -> str:
     if status_code in (401, 403):
-        return "ChatGPT Subscription credentials expired or were rejected. Reconnect the provider."
+        return "Codex Subscription credentials expired or were rejected. Reconnect the provider."
     if status_code == 429:
-        return "ChatGPT Subscription quota or rate limit was reached. Retry after the upstream limit resets."
+        return "Codex Subscription quota or rate limit was reached. Retry after the upstream limit resets."
     return _format_upstream_error(status_code, text, "https://chatgpt.com/backend-api/codex")
 
 
@@ -1928,7 +1930,7 @@ async def llm_call_async(
         return cached_response
 
     if provider == "chatgpt-subscription":
-        # ChatGPT/Codex requires streamed Responses requests even for callers
+        # Codex Subscription requires streamed Responses requests even for callers
         # that want a plain string (auto-title, memory extraction, etc.).
         # Reuse stream_llm's validated Codex SSE path and collect deltas.
         parts: List[str] = []
@@ -1962,7 +1964,7 @@ async def llm_call_async(
                     continue
                 if event_is_error or data.get("error") or (data.get("status") and data.get("text")):
                     status = int(data.get("status") or 502)
-                    text = data.get("text") or data.get("error") or "ChatGPT Subscription request failed"
+                    text = data.get("text") or data.get("error") or "Codex Subscription request failed"
                     raise HTTPException(status, text)
                 delta = data.get("delta")
                 if isinstance(delta, str):
@@ -2193,7 +2195,7 @@ async def _stream_llm_inner(url: str, model: str, messages: List[Dict], temperat
     note_model_activity(target_url, model)
     degenerate_guard = _DegenerateStreamGuard(model)
 
-    # ── ChatGPT Subscription / Codex Responses streaming ──
+    # ── Codex Subscription Responses streaming ──
     if provider == "chatgpt-subscription":
         event_name = ""
         input_tokens = 0
@@ -2241,21 +2243,21 @@ async def _stream_llm_inner(url: str, model: str, messages: List[Dict], temperat
                         return
                     elif evt in ("response.failed", "error"):
                         err = data.get("error") or (data.get("response") or {}).get("error") or {}
-                        text = err.get("message") if isinstance(err, dict) else str(err or "ChatGPT Subscription request failed")
+                        text = err.get("message") if isinstance(err, dict) else str(err or "Codex Subscription request failed")
                         yield f'event: error\ndata: {json.dumps({"status": 502, "text": text})}\n\n'
                         return
                 yield "data: [DONE]\n\n"
         except (httpx.ConnectError, httpx.ConnectTimeout) as e:
             _cooled = _mark_host_dead(target_url)
             _tail = f" — host cooled for {DEAD_HOST_COOLDOWN:.0f}s" if _cooled else " — transient, will retry"
-            logger.warning(f"ChatGPT Subscription stream connect to {target_url} failed: {e}{_tail}")
+            logger.warning(f"Codex Subscription stream connect to {target_url} failed: {e}{_tail}")
             yield f'event: error\ndata: {json.dumps({"error": f"Cannot reach {_host_key(target_url)}", "status": 503})}\n\n'
         except httpx.ReadTimeout:
             yield f'event: error\ndata: {json.dumps({"error": "Read timeout", "status": 504})}\n\n'
         except httpx.NetworkError:
             yield f'event: error\ndata: {json.dumps({"error": "Network error", "status": 502})}\n\n'
         except Exception as e:
-            logger.error(f"ChatGPT Subscription stream error: {e}")
+            logger.error(f"Codex Subscription stream error: {e}")
             yield f'event: error\ndata: {json.dumps({"error": str(e), "status": 502})}\n\n'
         return
 
@@ -2798,6 +2800,11 @@ async def stream_llm_with_fallback(candidates, messages, **kwargs):
                 emitted = True
             yield chunk
         if not retried:
+            if not emitted and not is_last:
+                # Model sent [DONE] with zero content — treat as pre-content failure
+                logger.warning(f"[fallback] candidate {model} returned empty response; trying next")
+                last_error = 'data: ' + json.dumps({"error": f"{model} returned an empty response", "status": 200}) + '\n\n'
+                continue
             return  # candidate finished (success, or terminal error already sent)
     # Every candidate failed pre-content — surface the last error.
     if last_error:

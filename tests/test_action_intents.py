@@ -49,11 +49,18 @@ def test_research_action_promotes_to_agent():
     assert message_needs_tools("can you look into GPU hosting options")
 
 
-def test_explicit_web_search_promotes_to_agent():
-    assert message_needs_tools("use web search and find a recipe for chocolate chip cookies")
-    assert message_needs_tools("do a web search for the best chocolate chip cookies")
-    assert message_needs_tools("search the web for current RTX 3090 prices")
-    assert classify_tool_intent("use web search and find a recipe").category == "web"
+def test_bare_source_paths_promote_to_agent_file_tools():
+    intent = classify_tool_intent(
+        "patch GUI/embedding_manager.py, GUI/embedding_worker.py, rag_core.py, and requirements-embeddings.txt"
+    )
+    assert intent.needs_tools
+    assert intent.category == "files"
+
+
+def test_explicit_get_workspace_tool_name_promotes_to_agent_file_tools():
+    intent = classify_tool_intent("use Get_Workspace and return a summary of the project")
+    assert intent.needs_tools
+    assert intent.category == "files"
 
 
 def test_explanatory_calendar_questions_stay_plain_chat():

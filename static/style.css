@@ -66,6 +66,7 @@
   /* Warm accent — used by the Goals/Today UI in Notes. Lives as a token so
      themes can override without touching the goal CSS. */
   --accent-warm: #d19a66;
+  --android-keyboard-inset: 0px;
 }
 
 :root.light {
@@ -109,10 +110,16 @@ body {
   overflow: hidden;
 }
 
+html.android-webview body {
+  height: 100vh;
+  min-height: 100vh;
+}
+
 /* Self-hosted Fira Code font */
 @font-face { font-family: 'Fira Code'; font-weight: 300; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-Light.woff2') format('woff2'); }
 @font-face { font-family: 'Fira Code'; font-weight: 400; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-Regular.woff2') format('woff2'); }
 @font-face { font-family: 'Fira Code'; font-weight: 600; font-style: normal; font-display: swap; src: url('/static/fonts/FiraCode-SemiBold.woff2') format('woff2'); }
+@font-face { font-family: 'GohuFont'; font-weight: 400; font-style: normal; font-display: swap; src: url('/static/fonts/GohuFont.ttf') format('truetype'); }
 
 /* Self-hosted OpenDyslexic — dyslexia-friendly accessibility font option (SIL OFL 1.1) */
 @font-face { font-family: 'OpenDyslexic'; font-weight: 400; font-style: normal; font-display: swap; src: url('/static/fonts/OpenDyslexic-Regular.woff2') format('woff2'); }
@@ -166,34 +173,55 @@ html {
    Density only changes the root font-size, which can't move the many
    hard-coded px sizes. `zoom` scales the whole UI uniformly (px text
    included) while keeping layout intact, unlike `transform: scale`. */
-:root.ui-scale-125 { zoom: 1.25; }
-/* `zoom` makes the 100dvh shell render taller than the real viewport, which
-   pushes the bottom-pinned sidebar account/settings row below the fold (and
-   body's overflow:hidden then clips it). Shrink the shell by the same factor
-   so it fits the viewport exactly. */
-:root.ui-scale-125 body { height: calc(100dvh / 1.25); }
-/* Modals/panels under the 1.25x scale: zoom renders a centred, viewport-sized
-   panel ~1.25x taller, pushing its draggable header + close button off-screen
-   (a catch-22 — you can't reach the control to turn the size back down). Divide
-   each max-height by the same factor to keep the original on-screen footprint.
+:root.ui-scale-90  { --ui-scale-factor: 0.9;  zoom: var(--ui-scale-factor); }
+:root.ui-scale-110 { --ui-scale-factor: 1.1;  zoom: var(--ui-scale-factor); }
+:root.ui-scale-125 { --ui-scale-factor: 1.25; zoom: var(--ui-scale-factor); }
+:root.ui-scale-140 { --ui-scale-factor: 1.4;  zoom: var(--ui-scale-factor); }
+/* `zoom` changes how the 100dvh shell maps into the visible viewport. Divide
+   the shell by the active scale so bottom-pinned controls stay reachable at
+   every supported size. */
+:root.ui-scale-90 body,
+:root.ui-scale-110 body,
+:root.ui-scale-125 body,
+:root.ui-scale-140 body { height: calc(100dvh / var(--ui-scale-factor)); }
+/* Modals/panels under app-level zoom: divide their viewport caps by the same
+   factor so draggable headers and close buttons remain on-screen.
    Desktop only — the mobile `!important` full-sheet rules win on small screens
    and stay top-anchored, so their headers are already visible. */
-:root.ui-scale-125 .modal-content          { max-height: calc(85dvh / 1.25); }
-:root.ui-scale-125 .cal-modal-content      { max-height: calc(88dvh / 1.25); }
-:root.ui-scale-125 .settings-modal-content { max-height: calc(85dvh / 1.25); }
-:root.ui-scale-125 #theme-popup            { max-height: min(calc(85dvh / 1.25), 480px); }
+:root.ui-scale-90 .modal-content,
+:root.ui-scale-110 .modal-content,
+:root.ui-scale-125 .modal-content,
+:root.ui-scale-140 .modal-content          { max-height: calc(85dvh / var(--ui-scale-factor)); }
+:root.ui-scale-90 .cal-modal-content,
+:root.ui-scale-110 .cal-modal-content,
+:root.ui-scale-125 .cal-modal-content,
+:root.ui-scale-140 .cal-modal-content      { max-height: calc(88dvh / var(--ui-scale-factor)); }
+:root.ui-scale-90 .settings-modal-content,
+:root.ui-scale-110 .settings-modal-content,
+:root.ui-scale-125 .settings-modal-content,
+:root.ui-scale-140 .settings-modal-content { max-height: calc(85dvh / var(--ui-scale-factor)); }
+:root.ui-scale-90 #theme-popup,
+:root.ui-scale-110 #theme-popup,
+:root.ui-scale-125 #theme-popup,
+:root.ui-scale-140 #theme-popup            { max-height: min(calc(85dvh / var(--ui-scale-factor)), 480px); }
 /* Cookbook is the one modal that set its height inline (94vh), which beat the
    .modal-content compensation above and overflowed the viewport at 1.25x
    (header + close button pushed off-screen). Own its height here so the same
    zoom compensation applies. */
 #cookbook-modal .modal-content             { height: 94vh; max-height: 94vh; }
-:root.ui-scale-125 #cookbook-modal .modal-content { height: calc(94dvh / 1.25); max-height: calc(94dvh / 1.25); }
+:root.ui-scale-90 #cookbook-modal .modal-content,
+:root.ui-scale-110 #cookbook-modal .modal-content,
+:root.ui-scale-125 #cookbook-modal .modal-content,
+:root.ui-scale-140 #cookbook-modal .modal-content { height: calc(94dvh / var(--ui-scale-factor)); max-height: calc(94dvh / var(--ui-scale-factor)); }
 /* PDF export modal also set its height inline (86vh) at v1.0; that inline cap
    beat the .modal-content compensation above and shifted ~1vh at Default when
    removed. Own its height here so Default is byte-for-byte 86vh and the same
    1.25x compensation applies. */
 .pdf-export-overlay .modal-content { max-height: 86vh; }
-:root.ui-scale-125 .pdf-export-overlay .modal-content { max-height: calc(86dvh / 1.25); }
+:root.ui-scale-90 .pdf-export-overlay .modal-content,
+:root.ui-scale-110 .pdf-export-overlay .modal-content,
+:root.ui-scale-125 .pdf-export-overlay .modal-content,
+:root.ui-scale-140 .pdf-export-overlay .modal-content { max-height: calc(86dvh / var(--ui-scale-factor)); }
 
 /* ── Background Patterns ── */
 
@@ -843,7 +871,8 @@ body.bg-pattern-sparkles {
        button's bordered square so the two read as a paired control. The
        header's h4 carries margin-right:auto, which groups minimize + close
        on the right; this button just needs a small gap before close. */
-    .modal-minimize-btn {
+    .modal-minimize-btn,
+    .modal-expand-btn {
       background: var(--bg);
       color: var(--fg);
       border: 1px solid var(--fg);
@@ -861,7 +890,29 @@ body.bg-pattern-sparkles {
       flex-shrink: 0;
       transition: background 0.15s, color 0.15s;
     }
-    .modal-minimize-btn:hover { background: var(--fg); color: var(--bg); }
+    .modal-minimize-btn:hover,
+    .modal-expand-btn:hover,
+    .modal-expand-btn.active {
+      background: var(--fg);
+      color: var(--bg);
+    }
+    .modal.modal-full-expanded .modal-content,
+    .modal.modal-full-expanded .memory-modal-content,
+    .modal.modal-full-expanded .settings-modal-content,
+    .modal.modal-full-expanded #theme-popup {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal.modal-full-expanded .modal-body,
+    .modal.modal-full-expanded .memory-modal-body,
+    .modal.modal-full-expanded .cookbook-body,
+    .modal.modal-full-expanded .research-pane-body {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
     .modal.modal-minimized { display: none !important; }
     /* Window tile snap ghost (desktop only) */
     #tile-ghost {
@@ -879,8 +930,135 @@ body.bg-pattern-sparkles {
       display: flex; gap: 6px; flex-wrap: wrap;
       max-width: calc(100vw - 24px);
       padding: 4px;
-      z-index: 100;
+      z-index: 950;
       pointer-events: none;
+    }
+    #minimized-dock.dock-single-row {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    #minimized-dock.dock-single-row::-webkit-scrollbar {
+      display: none;
+    }
+    #minimized-dock.dock-chatbar-row {
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-behavior: smooth;
+      overscroll-behavior-x: contain;
+      scrollbar-width: thin;
+      scrollbar-color:
+        color-mix(in srgb, var(--accent, var(--red)) 42%, transparent)
+        transparent;
+      z-index: 10020;
+      pointer-events: auto;
+      touch-action: pan-x;
+      box-sizing: border-box;
+      min-height: 48px;
+      max-height: 54px;
+      background:
+        linear-gradient(90deg,
+          color-mix(in srgb, var(--bg) 82%, transparent),
+          transparent 16% 84%,
+          color-mix(in srgb, var(--bg) 82%, transparent));
+      mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+    }
+    #minimized-dock.dock-chatbar-row.dock-overflowing {
+      justify-content: flex-start;
+      pointer-events: auto;
+    }
+    #minimized-dock.dock-chatbar-row::-webkit-scrollbar {
+      height: 5px;
+    }
+    #minimized-dock.dock-chatbar-row::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #minimized-dock.dock-chatbar-row::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--accent, var(--red)) 42%, transparent);
+      border-radius: 999px;
+    }
+    #minimized-dock.dock-chatbar-row .minimized-dock-chip {
+      flex: 0 0 auto;
+      pointer-events: auto;
+    }
+    #minimized-dock.dock-paged-row {
+      flex-wrap: nowrap;
+      gap: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      scroll-padding-left: 0;
+      scroll-padding-right: 0;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x;
+      padding: 0;
+      border-radius: 999px;
+      background:
+        linear-gradient(90deg,
+          color-mix(in srgb, var(--bg) 88%, transparent),
+          color-mix(in srgb, var(--panel, var(--bg)) 74%, transparent) 18% 82%,
+          color-mix(in srgb, var(--bg) 88%, transparent));
+      box-shadow:
+        inset 16px 0 14px -18px color-mix(in srgb, var(--accent, var(--red)) 70%, transparent),
+        inset -16px 0 14px -18px color-mix(in srgb, var(--accent, var(--red)) 70%, transparent),
+        0 8px 24px rgba(0,0,0,0.28);
+      pointer-events: auto;
+    }
+    #minimized-dock.dock-paged-row::-webkit-scrollbar {
+      display: none;
+    }
+    #minimized-dock.dock-paged-row .minimized-dock-page {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      flex: 0 0 100%;
+      min-width: 100%;
+      box-sizing: border-box;
+      padding: 6px;
+      scroll-snap-align: start;
+    }
+    #minimized-dock.dock-paged-row.dock-stacked-pages .minimized-dock-page {
+      flex-direction: column-reverse;
+      width: 100%;
+      height: 100%;
+      min-width: 100%;
+      min-height: 100%;
+    }
+    #minimized-dock.dock-paged-row.dock-stacked-pages {
+      flex-direction: column;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      scroll-padding-top: 0;
+      scroll-padding-bottom: 0;
+      overscroll-behavior-y: contain;
+      touch-action: pan-y;
+      background:
+        linear-gradient(180deg,
+          color-mix(in srgb, var(--bg) 88%, transparent),
+          color-mix(in srgb, var(--panel, var(--bg)) 74%, transparent) 18% 82%,
+          color-mix(in srgb, var(--bg) 88%, transparent));
+      box-shadow:
+        inset 0 16px 14px -18px color-mix(in srgb, var(--accent, var(--red)) 70%, transparent),
+        inset 0 -16px 14px -18px color-mix(in srgb, var(--accent, var(--red)) 70%, transparent),
+        0 8px 24px rgba(0,0,0,0.28);
+    }
+    #minimized-dock.dock-paged-row .minimized-dock-chip {
+      flex: 0 0 40px;
+      width: 40px;
+      height: 40px;
+      scroll-snap-align: none;
     }
     .minimized-dock-chip {
       pointer-events: auto;
@@ -892,8 +1070,19 @@ body.bg-pattern-sparkles {
       color: var(--fg); font-family: inherit; font-size: 12px;
       cursor: grab; touch-action: none; user-select: none;
       box-shadow: 0 4px 14px rgba(0,0,0,0.35);
-      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s, border-color 0.15s;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s, border-color 0.15s, opacity 0.18s ease;
       animation: dock-chip-in 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    body.chat-at-bottom #minimized-dock:not(.dock-dragging) .minimized-dock-chip:not(.dragging):not(.chip-long-press) {
+      opacity: 0.24;
+    }
+    body.chat-at-bottom #minimized-dock:not(.dock-dragging):hover .minimized-dock-chip,
+    body.chat-at-bottom #minimized-dock:not(.dock-dragging):focus-within .minimized-dock-chip,
+    body.chat-at-bottom #minimized-dock .minimized-dock-chip:hover,
+    body.chat-at-bottom #minimized-dock .minimized-dock-chip:active,
+    body.chat-at-bottom #minimized-dock .minimized-dock-chip.dragging,
+    body.chat-at-bottom #minimized-dock .minimized-dock-chip.chip-long-press {
+      opacity: 1;
     }
     .minimized-dock-chip:hover {
       background: color-mix(in srgb, var(--accent, var(--red)) 12%, var(--panel, var(--bg)));
@@ -921,9 +1110,84 @@ body.bg-pattern-sparkles {
     .minimized-dock-chip svg { opacity: 0.7; flex-shrink: 0; }
     .minimized-dock-label { white-space: nowrap; }
 
+    .minimized-dock-chip.chip-compact-touch {
+      width: 40px;
+      height: 40px;
+      padding: 0 !important;
+      border-radius: 50% !important;
+      justify-content: center;
+      position: relative;
+      overflow: visible;
+      touch-action: none;
+    }
+    .minimized-dock-chip.chip-compact-touch svg {
+      width: 18px;
+      height: 18px;
+      opacity: 0.9;
+    }
+    .minimized-dock-chip.chip-compact-touch .minimized-dock-label,
+    .minimized-dock-chip.chip-compact-touch .minimized-dock-x {
+      display: none !important;
+    }
+    .minimized-dock-chip.chip-compact-touch.chip-free-drag {
+      box-shadow: 0 8px 22px rgba(0,0,0,0.55),
+                  0 0 0 2px color-mix(in srgb, var(--accent, var(--red)) 50%, transparent) !important;
+    }
+    .minimized-dock-chip.chip-compact-touch.chip-active {
+      border-color: var(--accent, var(--red)) !important;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35),
+                  0 0 0 2px color-mix(in srgb, var(--accent, var(--red)) 35%, transparent);
+    }
+    .minimized-dock-chip.chip-compact-touch.chip-active svg { opacity: 1; }
+
+    /* Long-press feedback for compact touch chips (all touch devices,
+       including landscape >768px where the @media block below doesn't apply). */
+    .minimized-dock-chip.chip-compact-touch.chip-long-press {
+      background:
+        radial-gradient(circle at 30% 25%, color-mix(in srgb, #fff 28%, transparent), transparent 36%),
+        linear-gradient(135deg,
+          color-mix(in srgb, var(--accent, var(--red)) 34%, var(--panel, var(--bg))),
+          color-mix(in srgb, #7dd3fc 26%, var(--panel, var(--bg))) 52%,
+          color-mix(in srgb, #f0abfc 22%, var(--panel, var(--bg))));
+      border-color: color-mix(in srgb, var(--accent, var(--red)) 72%, #fff 12%) !important;
+      animation: chip-long-press-pulse 0.82s ease-in-out infinite;
+      z-index: 10030;
+    }
+    .minimized-dock-chip.chip-compact-touch.chip-long-press::before {
+      content: '';
+      position: absolute;
+      inset: -96px;
+      border-radius: inherit;
+      background:
+        radial-gradient(circle,
+          color-mix(in srgb, var(--accent, var(--red)) 42%, transparent) 0 18%,
+          color-mix(in srgb, #7dd3fc 34%, transparent) 34%,
+          color-mix(in srgb, #f0abfc 30%, transparent) 50%,
+          transparent 72%);
+      pointer-events: none;
+      z-index: -1;
+      animation: chip-long-press-ripple 0.82s ease-out infinite;
+    }
+    @keyframes chip-long-press-pulse {
+      0%, 100% { transform: scale(1); }
+      50%      { transform: scale(1.42);
+                 box-shadow: 0 14px 42px rgba(0,0,0,0.66),
+                             0 0 0 16px color-mix(in srgb, var(--accent, var(--red)) 42%, transparent),
+                             0 0 72px color-mix(in srgb, #7dd3fc 44%, transparent),
+                             0 0 118px color-mix(in srgb, #f0abfc 32%, transparent); }
+    }
+    @keyframes chip-long-press-ripple {
+      0%   { opacity: 0.92; transform: scale(0.08); }
+      72%  { opacity: 0.28; transform: scale(3.6); }
+      100% { opacity: 0; transform: scale(5.4); }
+    }
+
     /* Mobile: chips are icon-only round pills. Tap to restore, drag toward
        the trash zone at top-center to close. touch-action:none lets the
-       pointermove listener claim the gesture instead of the page scroll. */
+       pointermove listener claim the gesture instead of the page scroll.
+       These rules are also covered by .chip-compact-touch above for
+       landscape/touch devices wider than 768px; this block catches
+       narrow desktop viewports or hybrid-pointer devices. */
     @media (max-width: 768px) {
       .minimized-dock-chip {
         width: 40px; height: 40px;
@@ -941,10 +1205,6 @@ body.bg-pattern-sparkles {
         box-shadow: 0 8px 22px rgba(0,0,0,0.55),
                     0 0 0 2px color-mix(in srgb, var(--accent, var(--red)) 50%, transparent) !important;
       }
-      /* Long-press hint — chip swells and settles while the detach timer
-         counts down so the user feels feedback before the bubble peels out
-         of the chain. Returns to scale(1) at the end so there's no visual
-         jump when the timer fires and the chip becomes a free-drag puck. */
       .minimized-dock-chip.chip-long-press {
         background:
           radial-gradient(circle at 30% 25%, color-mix(in srgb, #fff 28%, transparent), transparent 36%),
@@ -970,19 +1230,6 @@ body.bg-pattern-sparkles {
         pointer-events: none;
         z-index: -1;
         animation: chip-long-press-ripple 0.82s ease-out infinite;
-      }
-      @keyframes chip-long-press-pulse {
-        0%, 100% { transform: scale(1); }
-        50%      { transform: scale(1.42);
-                   box-shadow: 0 14px 42px rgba(0,0,0,0.66),
-                               0 0 0 16px color-mix(in srgb, var(--accent, var(--red)) 42%, transparent),
-                               0 0 72px color-mix(in srgb, #7dd3fc 44%, transparent),
-                               0 0 118px color-mix(in srgb, #f0abfc 32%, transparent); }
-      }
-      @keyframes chip-long-press-ripple {
-        0%   { opacity: 0.92; transform: scale(0.08); }
-        72%  { opacity: 0.28; transform: scale(3.6); }
-        100% { opacity: 0; transform: scale(5.4); }
       }
       /* Chip whose modal is currently open — accent ring so the user can
          tell at a glance which floating bubble belongs to the visible
@@ -1106,7 +1353,6 @@ body.bg-pattern-sparkles {
       box-shadow: 0 0 0 2px var(--bg);
       pointer-events: none;
     }
-
     .minimized-dock-x {
       display: inline-flex; align-items: center; justify-content: center;
       width: 16px; height: 16px; border-radius: 50%;
@@ -1299,6 +1545,21 @@ body.bg-pattern-sparkles {
     #sessions-section .chats-manage-btn:hover,
     #sessions-section .chats-manage-btn:focus-visible {
       background: transparent !important;
+    }
+    #sessions-section .chats-tree-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 10px;
+      height: 10px;
+      color: color-mix(in srgb, var(--fg) 55%, transparent);
+      transition: transform 0.18s ease, color 0.12s ease;
+    }
+    #sessions-section .section-header-flex:hover .chats-tree-chevron {
+      color: var(--fg);
+    }
+    #sessions-section.collapsed .chats-tree-chevron {
+      transform: rotate(-90deg);
     }
     @media (hover: none) {
       #sessions-section .chats-manage-btn { opacity: 0.35 !important; }
@@ -1590,20 +1851,44 @@ body.bg-pattern-sparkles {
     .session-folder { margin: 2px 0; }
     .session-folder-header {
       display: flex; align-items: center; gap: 6px;
-      padding: 4px 8px; cursor: pointer;
-      font-size: 0.88em; font-weight: 600;
-      color: color-mix(in srgb, var(--fg) 55%, transparent);
+      padding: 8px 8px 4px; cursor: pointer;
+      font-size: 10px; font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: 0;
+      text-transform: uppercase;
+      color: color-mix(in srgb, var(--fg) 58%, transparent);
       border-radius: 4px; user-select: none;
       transition: opacity 0.08s, background 0.08s;
     }
     .session-folder-header:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 4%, transparent); }
-    .session-folder-header .folder-count { font-weight: 400; opacity: 0.5; }
+    .session-folder-header::after {
+      content: '';
+      order: 2;
+      flex: 1 1 auto;
+      min-width: 18px;
+      height: 1px;
+      background: color-mix(in srgb, var(--border) 72%, transparent);
+    }
+    .session-folder-header .folder-count { font-size: 10px; font-weight: 700; opacity: 0.5; }
     .session-folder-header.drag-over {
       outline: 2px dashed var(--red); background: color-mix(in srgb, var(--red) 13%, transparent); opacity: 1;
     }
     .session-folder.dragging-folder { opacity: 0.4; }
     .folder-toggle { font-size: 0.7em; width: 10px; text-align: center; }
+    .session-folder-header .folder-toggle,
+    .session-folder-header .folder-name,
+    .session-folder-header .folder-count,
+    .session-folder-header .folder-drag-handle {
+      order: 1;
+    }
     .folder-name { font-weight: inherit; flex: 1; }
+    .session-folder-header .folder-name {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .folder-count { font-size: 0.85em; opacity: 0.5; }
     .folder-drag-handle {
       cursor: grab; opacity: 0.3; font-size: 0.8em; padding: 0 2px;
@@ -1611,6 +1896,7 @@ body.bg-pattern-sparkles {
     }
     .session-folder-header:hover .folder-drag-handle { opacity: 0.7; }
     .folder-delete-btn {
+      order: 3;
       background: none; border: none; color: var(--fg); opacity: 0;
       cursor: pointer; font-size: 1.1em; padding: 0 2px; line-height: 1;
       min-height: 0; height: auto;
@@ -1621,6 +1907,45 @@ body.bg-pattern-sparkles {
     .session-folder-content { padding-left: 4px; }
     .session-folder-content .list-item { border-bottom: 1px solid color-mix(in srgb, var(--fg) 7%, transparent); }
     .session-folder-content .list-item:last-child { border-bottom: none; }
+    #sessions-section #session-list {
+      position: relative;
+      margin: 2px 0 0 8px;
+      padding-left: 10px;
+    }
+    #sessions-section #session-list::before,
+    #sessions-section .session-folder-content::before {
+      content: "";
+      position: absolute;
+      left: 3px;
+      top: 2px;
+      bottom: 8px;
+      width: 1px;
+      background: color-mix(in srgb, var(--fg) 18%, transparent);
+    }
+    #sessions-section #session-list > .list-item,
+    #sessions-section #session-list > .session-folder,
+    #sessions-section .session-folder-content .list-item,
+    #sessions-section .session-show-more-btn {
+      position: relative;
+    }
+    #sessions-section #session-list > .list-item::before,
+    #sessions-section #session-list > .session-folder > .session-folder-header::before,
+    #sessions-section #session-list > .session-show-more-btn::before,
+    #sessions-section .session-folder-content .list-item::before,
+    #sessions-section .session-folder-content .session-show-more-btn::before {
+      content: "";
+      position: absolute;
+      left: -7px;
+      top: 50%;
+      width: 7px;
+      border-top: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+      transform: translateY(-50%);
+    }
+    #sessions-section .session-folder-content {
+      position: relative;
+      margin-left: 12px;
+      padding-left: 10px;
+    }
     .session-show-more-btn {
       display: block;
       width: 100%;
@@ -1839,17 +2164,21 @@ body.bg-pattern-sparkles {
       margin-top:8px;
       margin-bottom: 0;
       transition: margin-left 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
-                  margin-right 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
+                  margin-right 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
+                  margin-top 160ms cubic-bezier(0.22, 0.61, 0.36, 1),
+                  margin-bottom 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
     }
     .chat-meta { font-size:12px; color:color-mix(in srgb, var(--fg) 60%, transparent); margin-bottom:6px; }
     .chat-history {
       display:flex;
       flex-direction:column;
-      flex:1;
+      flex:1 1 0;
       overflow-y:auto;
       overflow-x:hidden;
       overscroll-behavior-y: none;
       margin-bottom:8px;
+      padding-bottom: var(--collapsed-overlay-space, 0px);
+      scroll-padding-bottom: calc(var(--collapsed-overlay-space, 0px) + 2px);
       white-space:normal;
       min-height:0;
       --chat-max: 800px;
@@ -1857,7 +2186,15 @@ body.bg-pattern-sparkles {
       padding-right: max(12px, calc((100% - var(--chat-max)) / 2 + 12px));
     }
     .chat-history > * {
-      flex: 0 0 auto;
+      flex-shrink: 0;
+    }
+    @media (orientation: landscape) and (hover: none),
+           (orientation: landscape) and (pointer: coarse) {
+      .chat-history {
+        --chat-max: 100%;
+        padding-left: 0;
+        padding-right: 12px;
+      }
     }
     /* Sortable Cookbook column headers had no visual cue, so users couldn't tell
        a header was clickable (the Newest sort on the Model column was invisible).
@@ -2369,7 +2706,8 @@ body.bg-pattern-sparkles {
       position: absolute;
       top: 0;
       right: 0;
-      z-index: 250;
+      /* Composer-local chrome: above the input, below mobile sidebar/modals. */
+      z-index: 60;
       transform-origin: top right;
       transition: opacity 0.22s ease, transform 0.22s ease;
       will-change: opacity, transform;
@@ -2910,7 +3248,7 @@ body.bg-pattern-sparkles {
       position: absolute;
       bottom: calc(100% + 16px);
       right: 0;
-      z-index: 250;
+      z-index: 1;
       min-width: 260px;
       max-width: 360px;
       background: var(--panel);
@@ -4575,6 +4913,12 @@ body.bg-pattern-sparkles {
       .chat-input-bar {
         padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
       }
+      html.android-webview.android-keyboard-open .chat-container {
+        padding-bottom: calc(10px + var(--android-keyboard-inset, 0px));
+      }
+      html.android-webview.android-keyboard-open .chat-history {
+        scroll-padding-bottom: calc(var(--collapsed-overlay-space, 0px) + var(--android-keyboard-inset, 0px) + 12px);
+      }
       /* Mode toggle — larger touch targets */
       .mode-toggle {
         height: 34px;
@@ -5274,6 +5618,19 @@ body.bg-pattern-sparkles {
            centered window glides instead of jumping when the nav toggles. */
         transition: left 0.25s ease, width 0.25s ease;
       }
+      body.hamburger-right #calendar-modal,
+      body.hamburger-right #gallery-modal,
+      body.hamburger-right #tasks-modal,
+      body.hamburger-right #memory-modal,
+      body.hamburger-right #doclib-modal,
+      body.hamburger-right #compare-model-overlay,
+      body.hamburger-right #research-overlay,
+      body.hamburger-right #theme-modal,
+      body.hamburger-right #settings-modal,
+      body.hamburger-right #email-lib-modal {
+        left: 0;
+        width: calc(100% - (var(--icon-rail-w, 48px) + var(--sidebar-w, 0px)));
+      }
     }
     .modal-content {
       background:var(--panel);
@@ -5405,7 +5762,6 @@ body.bg-pattern-sparkles {
       color:var(--bg);
     }
     @media (max-width: 768px) {
-      .minimize-btn { display: none !important; }
       #modal-dock { display: none !important; }
     }
     /* Minimized modals are hidden but stay in the DOM with their state intact */
@@ -5462,6 +5818,48 @@ body.bg-pattern-sparkles {
     .modal-dock-close:hover { color:var(--red); opacity:1; }
     .modal-body { flex:1; overflow-y:auto; }
     .modal-body button { margin-top:6px; }
+
+    #rename-session-modal .modal-content {
+      background: var(--bg);
+      color: var(--fg);
+    }
+    #rename-session-modal .minimize-btn {
+      display: none !important;
+    }
+    #rename-session-modal input {
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--panel);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      caret-color: var(--fg);
+      outline: none;
+    }
+    #rename-session-modal input::placeholder {
+      color: color-mix(in srgb, var(--fg) 55%, var(--bg));
+      opacity: 1;
+    }
+    #rename-session-modal input:focus {
+      border-color: var(--accent, var(--red));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, var(--red)) 26%, transparent);
+    }
+    #cancel-rename-session {
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--panel);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    #save-session-name {
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--accent, var(--red)) !important;
+      color: var(--bg) !important;
+      border: 1px solid var(--accent, var(--red));
+      border-radius: 4px;
+    }
+
     /* Styled confirm dialog — keeps backdrop */
     #styled-confirm-overlay {
       background:rgba(0,0,0,0.5);
@@ -6208,7 +6606,7 @@ body.bg-pattern-sparkles {
       pointer-events: none;
     }
 
-    /* Generated images inside chat bubbles */
+    /* Generated media inside chat bubbles */
     .msg.generated-image-wrap .body { text-align: center; }
     .generated-image {
       max-width: 100%;
@@ -6220,6 +6618,17 @@ body.bg-pattern-sparkles {
       margin: 0 auto;
     }
     .generated-image:hover { transform: scale(1.02); }
+    video.generated-image {
+      width: 100%;
+      max-width: 720px;
+      background: #000;
+    }
+    video.generated-image:hover { transform: none; }
+    .generated-audio {
+      width: min(100%, 560px);
+      display: block;
+      margin: 0 auto;
+    }
     .generated-image-caption {
       font-size: 0.8rem;
       opacity: 0.5;
@@ -6891,8 +7300,9 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
     .theme-adv-clear-btn:hover { opacity: 1; }
 
 
-    /* Mobile: bottom sheet modals — slide up from bottom */
-    @media (max-width: 768px) {
+    /* Mobile bottom sheet modals — slide up from bottom. Landscape touch keeps
+       the normal window/dock behavior so it can split with chat. */
+@media (max-width: 768px) {
       .modal {
         align-items: flex-end;
         background: rgba(0,0,0,0.4);
@@ -6983,7 +7393,9 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       #memory-modal .memory-modal-content,
       #settings-modal .settings-modal-content,
       #email-lib-modal .modal-content,
-      #doclib-modal .doclib-modal-content {
+      #doclib-modal .doclib-modal-content,
+      #research-overlay .modal-content,
+      #compare-model-overlay .modal-content {
         max-height: 100vh !important;
         max-height: 100dvh !important;
         height: 100vh !important;
@@ -7017,8 +7429,12 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       .memory-modal-content .close-btn,
       .memory-modal-content .modal-close,
       .settings-modal-content .close-btn,
-      .settings-modal-content .modal-close {
-        display: none !important;
+      .settings-modal-content .modal-close,
+      .memory-modal-content .modal-minimize-btn,
+      .settings-modal-content .modal-minimize-btn,
+      .memory-modal-content .modal-expand-btn,
+      .settings-modal-content .modal-expand-btn {
+        display: inline-flex !important;
       }
       .memory-modal-content,
       .settings-modal-content {
@@ -7033,7 +7449,9 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       #email-lib-modal .modal-content,
       #doclib-modal .modal-content,
       #gallery-modal .modal-content,
-      #tasks-modal .modal-content {
+      #tasks-modal .modal-content,
+      #research-overlay .modal-content,
+      #compare-model-overlay .modal-content {
         /* vh-first as fallback for very old browsers, then dvh wins so
            the modal shrinks/grows with the mobile URL bar. Wrong order
            previously made the expanded chat preview extend below the
@@ -7050,7 +7468,9 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       #email-lib-modal,
       #doclib-modal,
       #gallery-modal,
-      #tasks-modal {
+      #tasks-modal,
+      #research-overlay,
+      #compare-model-overlay {
         padding-top: 0 !important;
         align-items: stretch !important;
       }
@@ -7129,19 +7549,26 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
         border-bottom: 6px solid transparent;
         background-clip: padding-box;
       }
-      /* Hide close X on mobile — swipe down to dismiss */
+      /* Keep window controls available on Android sheets; swipe-down still works. */
       .modal-content .close-btn,
       .modal-content .modal-close,
-      #theme-popup .close-btn {
-        display: none !important;
-      }
-      /* Hide the auto-injected minimize (_) button on mobile — the dock
-         chip already represents the minimized state, and the swipe-down
-         gesture is the canonical minimize action. */
+      #theme-popup .close-btn,
       .modal-minimize-btn,
       .minimize-btn,
-      [data-minimize] {
-        display: none !important;
+      [data-minimize],
+      .modal-expand-btn,
+      [data-full-expand] {
+        display: inline-flex !important;
+      }
+      .modal-header .close-btn,
+      .modal-header .modal-close,
+      .modal-header .modal-minimize-btn,
+      .modal-header .minimize-btn,
+      .modal-header .modal-expand-btn {
+        width: 32px;
+        height: 32px;
+        min-width: 32px;
+        min-height: 32px;
       }
       /* Lock modals to vertical touch only, prevent horizontal dragging */
       .modal-content {
@@ -7179,6 +7606,117 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
     .cmp-form-control {
       padding: 8px; background: var(--bg); color: var(--fg);
       border: 1px solid var(--border); border-radius: 6px; font-size: 0.85em;
+    }
+    .cmp-model-picker {
+      flex: 1 1 auto;
+      min-width: 0;
+      position: relative;
+    }
+    .cmp-model-picker-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      padding: 8px;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 0.85em;
+      line-height: 1.2;
+      cursor: pointer;
+      text-align: left;
+    }
+    .cmp-model-picker-trigger:hover,
+    .cmp-model-picker-trigger[aria-expanded="true"] {
+      border-color: color-mix(in srgb, var(--fg) 35%, var(--border));
+      background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+    }
+    .cmp-model-picker-trigger:focus-visible,
+    .cmp-picker-search:focus-visible,
+    .cmp-picker-close:focus-visible {
+      outline: 2px solid color-mix(in srgb, var(--fg) 55%, transparent);
+      outline-offset: 2px;
+    }
+    .cmp-model-picker-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cmp-model-picker-chevron {
+      display: inline-flex;
+      flex: 0 0 auto;
+      color: color-mix(in srgb, var(--fg) 62%, transparent);
+    }
+    .cmp-picker-search-row {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      padding: 6px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    .cmp-picker-search {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 7px 8px;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font: inherit;
+      font-size: 0.84em;
+      outline: none;
+    }
+    .cmp-picker-search:focus {
+      border-color: color-mix(in srgb, var(--fg) 45%, var(--border));
+    }
+    .cmp-picker-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 32px;
+      width: 32px;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      cursor: pointer;
+      opacity: 0.75;
+    }
+    .cmp-picker-close:hover { opacity: 1; border-color: var(--fg); }
+    .cmp-picker-list {
+      max-height: var(--cmp-picker-list-max-height, 192px);
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .cmp-picker-option {
+      padding: 7px 8px;
+      border-radius: 4px;
+      color: var(--fg);
+      cursor: pointer;
+      font-size: 0.85em;
+      line-height: 1.25;
+      transition: background 0.08s;
+    }
+    .cmp-picker-option:hover {
+      background: color-mix(in srgb, var(--fg) 10%, transparent);
+    }
+    .cmp-picker-option.current,
+    .cmp-picker-option[aria-selected="true"] {
+      background: color-mix(in srgb, var(--fg) 8%, transparent);
+    }
+    .cmp-picker-empty {
+      padding: 8px 10px;
+      color: color-mix(in srgb, var(--fg) 40%, transparent);
+      font-size: 0.82em;
+      font-style: italic;
     }
     .cmp-btn-secondary {
       background: transparent; color: var(--fg); border: 1px solid var(--border);
@@ -7880,18 +8418,89 @@ pre { background: var(--code-bg, var(--hl-bg, #282c34)) !important; }
       .compare-header-bar #compare-shuffle-btn > span {
         display: none;
       }
-      /* Override the desktop override: on mobile the model picker overlay
-         MUST cap its height to the viewport so the dropdown doesn't run
-         past the bottom of the screen. */
+      /* Keep the model picker on the same full-height mobile sheet as the
+         other tool overlays so it reaches the top edge like Cookbook. */
       #compare-model-overlay .modal-content {
-        max-height: 85dvh !important;
-        max-height: 85vh !important;
+        height: 100dvh !important;
+        height: 100vh !important;
+        max-height: 100dvh !important;
+        max-height: 100vh !important;
         overflow: hidden !important;
       }
       #compare-model-overlay .modal-body {
         overflow: auto !important;
         flex: 1 1 auto !important;
         min-height: 0 !important;
+      }
+    }
+    @media (max-width: 768px) {
+      .doclib-modal-content,
+      .gallery-modal-content {
+        width: 100vw !important;
+        max-width: 100vw !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        border-radius: 14px 14px 0 0 !important;
+        border: none !important;
+        border-top: 1px solid var(--border) !important;
+        box-shadow: none !important;
+        padding: 6px !important;
+        padding-bottom: env(safe-area-inset-bottom, 6px) !important;
+        margin: 0 !important;
+        -webkit-overflow-scrolling: touch;
+      }
+      #doclib-modal .doclib-modal-content,
+      #email-lib-modal .doclib-modal-content {
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+      #doclib-modal .modal-header,
+      #doclib-modal .lib-tabs,
+      #email-lib-modal .modal-header,
+      #email-lib-modal .lib-tabs {
+        flex: 0 0 auto !important;
+      }
+      #doclib-modal .modal-body,
+      #email-lib-modal .modal-body {
+        flex: 1 1 0 !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+      }
+      #doclib-modal .admin-card,
+      #email-lib-modal .admin-card {
+        flex: 1 1 0 !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+      }
+      #doclib-modal .doclib-grid:not(:has(.doclib-card-expanded)),
+      #email-lib-modal .doclib-grid:not(:has(.doclib-card-expanded)) {
+        flex: 1 1 0 !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+      }
+      #email-lib-accounts,
+      .doclib-lang-chips {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      #email-lib-accounts::-webkit-scrollbar,
+      .doclib-lang-chips::-webkit-scrollbar {
+        display: none;
+        height: 0;
+      }
+      #email-lib-accounts > *,
+      .doclib-lang-chips > * {
+        flex-shrink: 0;
       }
     }
     /* Hide number input spinners */
@@ -12340,6 +12949,53 @@ textarea.memory-add-input {
   }
 }
 
+/* ── Window controls on the doc tab bar (minimize / fullscreen / close) —
+   same as every other modal window, so the document editor panel has its own
+   close/fullscreen/minimize at the top instead of only at the footer. ─ */
+.doc-tab-window-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.doc-tab-win-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  opacity: 0.55;
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.doc-tab-win-btn:hover {
+  opacity: 0.85;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.doc-tab-win-btn:active {
+  opacity: 1;
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+.doc-tab-close-btn:hover {
+  background: var(--red, #e06c75) !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+.doc-tab-close-btn:active {
+  background: color-mix(in srgb, var(--red, #e06c75) 80%, #000) !important;
+  color: #fff !important;
+}
+
 /* Ghost tab shown in the empty state (new, not-yet-saved document). Muted +
    italic so it reads as a placeholder, and non-interactive so clicking it
    can't hit the tab handlers (it has no data-doc-id). */
@@ -12492,6 +13148,43 @@ textarea.memory-add-input {
   flex-wrap: nowrap;
   min-height: 36px;
   background: var(--bg);
+}
+/* ── Window control buttons (minimize / maximize / close) in the
+   doc-editor-header. Replaces the old dynamic divider chevron. ── */
+.doc-window-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  opacity: 0.55;
+  cursor: pointer;
+  flex-shrink: 0;
+  order: 0;  /* override legacy .doc-close-btn { order: -1 } */
+  transition: opacity 0.15s, background 0.15s, color 0.15s;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.doc-window-btn:hover {
+  opacity: 0.85;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.doc-window-btn:active {
+  opacity: 1;
+  background: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+.doc-close-btn:hover {
+  background: var(--red, #e06c75);
+  color: #fff;
+  opacity: 1;
+}
+.doc-close-btn:active {
+  background: color-mix(in srgb, var(--red, #e06c75) 80%, #000);
+  color: #fff;
 }
 /* Version now lives in the document tab, not the footer. */
 #doc-version-badge { display: none !important; }
@@ -14330,7 +15023,8 @@ body:has(.compare-active) .hamburger-btn { display: none !important; }
    free space, stranding Peek in the middle. Zero their left-autos here so
    the h4 alone pushes Peek + minimize + close together, flush right. */
 .modal-header .theme-opacity-wrap,
-.modal-header .modal-minimize-btn { margin-left: 0 !important; }
+.modal-header .modal-minimize-btn,
+.modal-header .modal-expand-btn { margin-left: 0 !important; }
 /* On = peeking through; highlight with the accent so the state is obvious. */
 .theme-opacity-wrap.active {
   opacity: 1;
@@ -14547,6 +15241,96 @@ body:has(.doc-version-panel:not(.hidden)) .hamburger-btn {
   color: color-mix(in srgb, var(--fg) 65%, transparent);
   font-size: 11px;
   margin-top: 2px;
+}
+
+/* LDAP / FreeIPA settings */
+.ldap-toggle-row {
+  margin-bottom: 10px;
+}
+.ldap-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px 10px;
+}
+.ldap-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ldap-field > span {
+  color: color-mix(in srgb, var(--fg) 72%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ldap-field-wide {
+  grid-column: 1 / -1;
+}
+.ldap-field textarea.settings-select {
+  min-height: 72px;
+  resize: vertical;
+}
+.ldap-advanced {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 45%, transparent);
+}
+.ldap-advanced summary {
+  color: color-mix(in srgb, var(--fg) 72%, transparent);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.ldap-inline-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 8px;
+}
+.ldap-inline-options label {
+  align-items: center;
+  color: color-mix(in srgb, var(--fg) 75%, transparent);
+  display: inline-flex;
+  font-size: 12px;
+  gap: 6px;
+}
+.ldap-inline-options input {
+  accent-color: var(--accent, var(--red));
+}
+.ldap-test-row {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  margin-top: 10px;
+}
+.ldap-settings-msg {
+  font-size: 11px;
+  min-height: 16px;
+}
+.ldap-test-result {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--fg) 78%, transparent);
+  font-size: 11px;
+  line-height: 1.45;
+  margin-top: 8px;
+  max-height: 180px;
+  overflow: auto;
+  padding: 8px;
+  white-space: pre-wrap;
+}
+@media (max-width: 768px) {
+  .ldap-settings-grid,
+  .ldap-test-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ldap-test-row .admin-btn-sm,
+  .ldap-test-row .admin-btn-add {
+    width: 100%;
+  }
 }
 /* Hide the native up/down spinners on the Max auto-skills number input. */
 #skill-max-input {
@@ -14772,6 +15556,50 @@ body:has(.doc-version-panel:not(.hidden)) .hamburger-btn {
 .mcp-tools-list label:hover {
   background: color-mix(in srgb, var(--fg) 5%, transparent);
 }
+.mcp-tools-list .adm-model-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border-radius: 3px;
+}
+.mcp-tools-list .adm-model-row:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.mcp-tools-list .adm-model-toggle {
+  flex: 1;
+  min-width: 0;
+}
+.adm-model-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adm-model-unload {
+  flex: 0 0 auto;
+  margin-right: 2px;
+  padding: 2px 6px;
+  border: 1px solid color-mix(in srgb, var(--fg) 20%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  font: inherit;
+  font-size: 10px;
+  opacity: 0.45;
+  transition: opacity 0.12s, color 0.12s, border-color 0.12s, background 0.12s;
+}
+.adm-model-unload:hover {
+  opacity: 1;
+  color: var(--red);
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+}
+.adm-model-unload:disabled {
+  cursor: wait;
+  opacity: 0.45;
+}
 .mcp-tools-list input[type="checkbox"] {
   accent-color: var(--accent, var(--red));
   margin: 0;
@@ -14894,6 +15722,7 @@ body:has(.doc-version-panel:not(.hidden)) .hamburger-btn {
   transition: transform 0.18s ease;
 }
 /* Collapsed: hide the form body and point the caret right. */
+.adm-add-section.collapsed .adm-add-section-body { display: none; }
 .adm-add-section.collapsed .admin-model-form { display: none; }
 .adm-add-section.collapsed .adm-section-caret { transform: rotate(-90deg); }
 .adm-quickstart-section {
@@ -15094,6 +15923,10 @@ span[id$="-logo"] svg:not([width]) {
   background: color-mix(in srgb, var(--color-error) 20%, transparent);
   color: var(--color-error);
 }
+.admin-badge-muted {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+  color: color-mix(in srgb, var(--fg) 72%, transparent);
+}
 
 /* Buttons */
 .admin-btn-delete {
@@ -15143,6 +15976,13 @@ span[id$="-logo"] svg:not([width]) {
 .admin-btn-sm:hover {
   background: var(--border);
   border-color: var(--red);
+}
+.admin-btn-sm:disabled,
+.admin-btn-sm:disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--panel);
+  border-color: var(--border);
 }
 .admin-spinner {
   display: inline-block;
@@ -15275,6 +16115,12 @@ span[id$="-logo"] svg:not([width]) {
 }
 .edge-dock-resize-handle-right:hover {
   background: linear-gradient(to left, transparent 0 3px, color-mix(in srgb, var(--accent, var(--red)) 35%, transparent) 3px 7px, transparent 7px 10px) !important;
+}
+.edge-dock-resize-handle-top:hover {
+  background: linear-gradient(to bottom, transparent 0 3px, color-mix(in srgb, var(--accent, var(--red)) 35%, transparent) 3px 7px, transparent 7px 10px) !important;
+}
+.edge-dock-resize-handle-bottom:hover {
+  background: linear-gradient(to top, transparent 0 3px, color-mix(in srgb, var(--accent, var(--red)) 35%, transparent) 3px 7px, transparent 7px 10px) !important;
 }
 
 [data-settings-panel="ai"] .admin-card > h2 > svg,
@@ -15811,18 +16657,22 @@ span[id$="-logo"] svg:not([width]) {
    falls back to its base max-height: 400px showing only ~8 items.
    The CSS variable :is() selector lets both states share one rule. */
 #doclib-modal.doclib-fullscreen .doclib-modal-content,
+#doclib-modal.modal-full-expanded .doclib-modal-content,
 #doclib-modal.modal-right-docked .doclib-modal-content,
-#doclib-modal.modal-left-docked .doclib-modal-content {
+#doclib-modal.modal-left-docked .doclib-modal-content,
+#doclib-modal.modal-top-docked .doclib-modal-content,
+#doclib-modal.modal-bottom-docked .doclib-modal-content {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-/* Fullscreen positioning — scoped to NOT apply when also right-docked.
+/* Legacy document-library fullscreen positioning — scoped to NOT apply when
+   the shared full-expand button owns the window, or when also right-docked.
    Without this exclusion, dragging a fullscreen doclib to the right snap
    zone keeps .doclib-fullscreen on the modal and these !important rules
    override the dock's inline styles, leaving the modal stuck fullscreen
    instead of becoming a side panel. */
-#doclib-modal.doclib-fullscreen:not(.modal-right-docked) .doclib-modal-content {
+#doclib-modal.doclib-fullscreen:not(.modal-full-expanded):not(.modal-right-docked):not(.modal-left-docked):not(.modal-top-docked):not(.modal-bottom-docked) .doclib-modal-content {
   position: fixed !important;
   top: 0 !important;
   left: calc(var(--icon-rail-w, 48px) + var(--sidebar-w, 0px)) !important;
@@ -15836,16 +16686,25 @@ span[id$="-logo"] svg:not([width]) {
   transform: none !important;
 }
 #doclib-modal.doclib-fullscreen .modal-header,
+#doclib-modal.modal-full-expanded .modal-header,
 #doclib-modal.doclib-fullscreen .lib-tabs,
+#doclib-modal.modal-full-expanded .lib-tabs,
 #doclib-modal.modal-right-docked .modal-header,
 #doclib-modal.modal-right-docked .lib-tabs,
 #doclib-modal.modal-left-docked .modal-header,
-#doclib-modal.modal-left-docked .lib-tabs {
+#doclib-modal.modal-left-docked .lib-tabs,
+#doclib-modal.modal-top-docked .modal-header,
+#doclib-modal.modal-top-docked .lib-tabs,
+#doclib-modal.modal-bottom-docked .modal-header,
+#doclib-modal.modal-bottom-docked .lib-tabs {
   flex: 0 0 auto;
 }
 #doclib-modal.doclib-fullscreen .modal-body,
+#doclib-modal.modal-full-expanded .modal-body,
 #doclib-modal.modal-right-docked .modal-body,
-#doclib-modal.modal-left-docked .modal-body {
+#doclib-modal.modal-left-docked .modal-body,
+#doclib-modal.modal-top-docked .modal-body,
+#doclib-modal.modal-bottom-docked .modal-body {
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
@@ -15853,16 +16712,22 @@ span[id$="-logo"] svg:not([width]) {
   flex-direction: column;
 }
 #doclib-modal.doclib-fullscreen .admin-card,
+#doclib-modal.modal-full-expanded .admin-card,
 #doclib-modal.modal-right-docked .admin-card,
-#doclib-modal.modal-left-docked .admin-card {
+#doclib-modal.modal-left-docked .admin-card,
+#doclib-modal.modal-top-docked .admin-card,
+#doclib-modal.modal-bottom-docked .admin-card {
   flex: 1 1 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 #doclib-modal.doclib-fullscreen .doclib-grid:not(:has(.doclib-card-expanded)),
+#doclib-modal.modal-full-expanded .doclib-grid:not(:has(.doclib-card-expanded)),
 #doclib-modal.modal-right-docked .doclib-grid:not(:has(.doclib-card-expanded)),
-#doclib-modal.modal-left-docked .doclib-grid:not(:has(.doclib-card-expanded)) {
+#doclib-modal.modal-left-docked .doclib-grid:not(:has(.doclib-card-expanded)),
+#doclib-modal.modal-top-docked .doclib-grid:not(:has(.doclib-card-expanded)),
+#doclib-modal.modal-bottom-docked .doclib-grid:not(:has(.doclib-card-expanded)) {
   max-height: none;
   height: auto;
   flex: 1 1 auto;
@@ -15921,10 +16786,10 @@ span[id$="-logo"] svg:not([width]) {
   body.email-doc-split-active.doc-view .doc-divider {
     display: none !important;
   }
-  body.email-doc-split-active.doc-view .doc-editor-pane {
+body.email-doc-split-active.doc-view .doc-editor-pane {
     position: fixed !important;
     left: var(--email-doc-split-right-x, 420px) !important;
-    right: var(--right-dock-w, 0px) !important;
+    right: var(--right-dock-reserve-w, var(--right-dock-w, 0px)) !important;
     top: 0 !important;
     bottom: 0 !important;
     width: auto !important;
@@ -15955,11 +16820,37 @@ body.left-dock-active {
   padding-left: 0;
 }
 body.left-dock-active:not(.email-doc-split-active) .chat-container {
-  margin-left: var(--left-dock-w, 0px);
+  margin-left: var(--left-dock-reserve-w, var(--left-dock-w, 0px));
 }
 body.right-dock-active .chat-container,
 body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane {
-  margin-right: var(--right-dock-w, 0px);
+  margin-right: var(--right-dock-reserve-w, var(--right-dock-w, 0px));
+}
+body.top-dock-active .chat-container,
+body.top-dock-active .doc-editor-pane {
+  margin-top: var(--top-dock-reserve-h, var(--top-dock-h, 0px));
+}
+body.bottom-dock-active .chat-container,
+body.bottom-dock-active .doc-editor-pane {
+  margin-bottom: var(--bottom-dock-reserve-h, var(--bottom-dock-h, 0px));
+}
+@media (min-width: 769px) {
+  body.bottom-dock-active .chat-container.welcome-active .chat-input-bar {
+    margin-bottom: 16px;
+  }
+  body.top-dock-active .chat-container.welcome-active .chat-history {
+    flex-grow: 0;
+  }
+  body.top-dock-active .chat-container.welcome-active .chat-input-bar {
+    margin-top: 16px;
+    margin-bottom: auto;
+  }
+}
+body.top-dock-active .doc-editor-pane {
+  height: calc(100% - var(--top-dock-reserve-h, var(--top-dock-h, 0px)));
+}
+body.bottom-dock-active .doc-editor-pane {
+  height: calc(100% - var(--bottom-dock-reserve-h, var(--bottom-dock-h, 0px)));
 }
 .modal.modal-right-docked {
   align-items: stretch;
@@ -15986,10 +16877,104 @@ body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane {
      panels in case future themes add a generic transition. */
   transition: none !important;
 }
-.modal.modal-right-docked .modal-content,
-#email-lib-modal.email-lib-fullscreen .modal-content,
-#doclib-modal.doclib-fullscreen .doclib-modal-content {
+.modal.modal-top-docked {
+  align-items: flex-start;
+  justify-content: stretch;
+}
+.modal.modal-top-docked .modal-content {
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  border-radius: 0;
   transition: none !important;
+  min-height: 0 !important;
+}
+.modal.modal-bottom-docked {
+  align-items: flex-end;
+  justify-content: stretch;
+}
+.modal.modal-bottom-docked .modal-content {
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.18);
+  border-radius: 0;
+  transition: none !important;
+  min-height: 0 !important;
+}
+.modal.modal-right-docked .modal-content,
+.modal.modal-top-docked .modal-content,
+.modal.modal-bottom-docked .modal-content,
+#email-lib-modal.email-lib-fullscreen .modal-content,
+#doclib-modal.doclib-fullscreen .doclib-modal-content,
+#doclib-modal.modal-full-expanded .doclib-modal-content {
+  transition: none !important;
+}
+@media (max-width: 768px) {
+  body.left-dock-active:not(.email-doc-split-active) .chat-container,
+  body.right-dock-active .chat-container,
+  body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane,
+  body.top-dock-active .chat-container,
+  body.top-dock-active .doc-editor-pane,
+  body.bottom-dock-active .chat-container,
+  body.bottom-dock-active .doc-editor-pane {
+    margin-left: 0;
+    margin-right: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+  .modal.modal-right-docked .modal-content,
+  .notes-pane.modal-right-docked {
+    width: min(var(--right-dock-w, 84vw), 100vw) !important;
+    max-width: min(var(--right-dock-w, 84vw), 100vw) !important;
+  }
+  .modal.modal-left-docked .modal-content,
+  .notes-pane.modal-left-docked {
+    width: min(var(--left-dock-w, 84vw), 100vw) !important;
+    max-width: min(var(--left-dock-w, 84vw), 100vw) !important;
+  }
+  .modal.modal-right-docked .modal-content,
+  .modal.modal-left-docked .modal-content {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+}
+@media (orientation: landscape) and (hover: none),
+       (orientation: landscape) and (pointer: coarse) {
+  body.left-dock-active:not(.email-doc-split-active) .chat-container {
+    margin-left: var(--left-dock-reserve-w, var(--left-dock-w, 0px));
+  }
+  body.right-dock-active .chat-container,
+  body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane {
+    margin-right: var(--right-dock-reserve-w, var(--right-dock-w, 0px));
+  }
+  #rename-session-modal {
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 12px !important;
+  }
+  #rename-session-modal .modal-content {
+    position: relative !important;
+    inset: auto !important;
+    width: min(400px, calc(100vw - 48px)) !important;
+    max-width: calc(100vw - 48px) !important;
+    height: auto !important;
+    max-height: calc(100dvh - 24px) !important;
+    margin: 0 auto !important;
+    transform: none !important;
+    border: 1px solid var(--border);
+    border-radius: 8px !important;
+    padding-top: 0 !important;
+    overflow: hidden;
+  }
+  #rename-session-modal .modal-content::before {
+    display: none !important;
+  }
+}
+@media (orientation: portrait) and (hover: none),
+       (orientation: portrait) and (pointer: coarse) {
+  .modal-content .modal-expand-btn,
+  .research-pane .modal-expand-btn,
+  [data-full-expand] {
+    display: none !important;
+  }
 }
 .modal.modal-right-docked .email-reader-header,
 .modal.modal-left-docked .email-reader-header {
@@ -16044,6 +17029,291 @@ body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane {
 .modal.modal-left-docked .recipient-chip {
   max-width: 100%;
 }
+@media (orientation: landscape) and (hover: none),
+       (orientation: landscape) and (pointer: coarse) {
+  #email-lib-modal.modal-left-docked .doclib-modal-content,
+  #email-lib-modal.modal-right-docked .doclib-modal-content,
+  .email-reader-tab-modal.modal-left-docked .modal-content,
+  .email-reader-tab-modal.modal-right-docked .modal-content,
+  .email-window-modal.modal-left-docked .modal-content,
+  .email-window-modal.modal-right-docked .modal-content {
+    overflow: hidden !important;
+    padding: 4px !important;
+  }
+
+  #email-lib-modal.modal-left-docked .modal-header,
+  #email-lib-modal.modal-right-docked .modal-header {
+    min-height: 40px !important;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+  }
+
+  #email-lib-modal.modal-left-docked .modal-header h4,
+  #email-lib-modal.modal-right-docked .modal-header h4 {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  #email-lib-modal.modal-left-docked #email-lib-stats,
+  #email-lib-modal.modal-right-docked #email-lib-stats {
+    display: none !important;
+  }
+
+  #email-lib-modal.modal-left-docked .modal-body,
+  #email-lib-modal.modal-right-docked .modal-body,
+  #email-lib-modal.modal-left-docked .admin-card,
+  #email-lib-modal.modal-right-docked .admin-card,
+  #email-lib-modal.modal-left-docked .doclib-grid,
+  #email-lib-modal.modal-right-docked .doclib-grid {
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+
+  #email-lib-modal.modal-left-docked .modal-body,
+  #email-lib-modal.modal-right-docked .modal-body,
+  #email-lib-modal.modal-left-docked .admin-card,
+  #email-lib-modal.modal-right-docked .admin-card {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  #email-lib-modal.modal-left-docked .doclib-grid:not(:has(.doclib-card-expanded)),
+  #email-lib-modal.modal-right-docked .doclib-grid:not(:has(.doclib-card-expanded)) {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    height: auto !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #email-lib-modal.modal-left-docked .doclib-card.doclib-card-expanded,
+  #email-lib-modal.modal-right-docked .doclib-card.doclib-card-expanded {
+    min-width: 0 !important;
+    padding: 4px 6px !important;
+    overflow: hidden !important;
+  }
+
+  #email-lib-modal.modal-left-docked .doclib-card.email-card-expanded.memory-item > div:first-child,
+  #email-lib-modal.modal-right-docked .doclib-card.email-card-expanded.memory-item > div:first-child {
+    min-width: 0 !important;
+    margin-top: 0 !important;
+    padding: 4px 6px 6px !important;
+  }
+
+  #email-lib-modal.modal-left-docked .doclib-card-expanded .email-card-titlerow,
+  #email-lib-modal.modal-right-docked .doclib-card-expanded .email-card-titlerow {
+    min-width: 0 !important;
+    gap: 4px !important;
+    padding: 0 !important;
+    line-height: 1.25 !important;
+  }
+
+  #email-lib-modal.modal-left-docked .doclib-card-expanded .email-card-titlerow,
+  #email-lib-modal.modal-left-docked .doclib-card-expanded .email-card-titlerow > *,
+  #email-lib-modal.modal-right-docked .doclib-card-expanded .email-card-titlerow,
+  #email-lib-modal.modal-right-docked .doclib-card-expanded .email-card-titlerow > * {
+    top: 0 !important;
+    left: 0 !important;
+  }
+
+  #email-lib-modal.modal-left-docked .doclib-card-expanded .memory-item-title,
+  #email-lib-modal.modal-right-docked .doclib-card-expanded .memory-item-title {
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+    font-size: 12px !important;
+  }
+
+  #email-lib-modal.modal-left-docked .doclib-card-expanded .memory-item-meta,
+  #email-lib-modal.modal-right-docked .doclib-card-expanded .memory-item-meta {
+    margin-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-card-nav-arrows,
+  #email-lib-modal.modal-right-docked .email-card-nav-arrows {
+    flex: 0 0 auto !important;
+    transform: none !important;
+    left: 0 !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-card-nav-btn,
+  #email-lib-modal.modal-right-docked .email-card-nav-btn {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 32px !important;
+    padding: 4px !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-card-reader,
+  #email-lib-modal.modal-right-docked .email-card-reader,
+  .email-reader-tab-modal.modal-left-docked .email-card-reader,
+  .email-reader-tab-modal.modal-right-docked .email-card-reader,
+  .email-window-modal.modal-left-docked .email-card-reader,
+  .email-window-modal.modal-right-docked .email-card-reader {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-header,
+  #email-lib-modal.modal-right-docked .email-reader-header,
+  .email-reader-tab-modal.modal-left-docked .email-reader-header,
+  .email-reader-tab-modal.modal-right-docked .email-reader-header,
+  .email-window-modal.modal-left-docked .email-reader-header,
+  .email-window-modal.modal-right-docked .email-reader-header {
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    padding: 6px !important;
+    gap: 6px !important;
+    min-width: 0 !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-meta,
+  #email-lib-modal.modal-right-docked .email-reader-meta,
+  .email-reader-tab-modal.modal-left-docked .email-reader-meta,
+  .email-reader-tab-modal.modal-right-docked .email-reader-meta,
+  .email-window-modal.modal-left-docked .email-reader-meta,
+  .email-window-modal.modal-right-docked .email-reader-meta {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-actions,
+  #email-lib-modal.modal-right-docked .email-reader-actions,
+  .email-reader-tab-modal.modal-left-docked .email-reader-actions,
+  .email-reader-tab-modal.modal-right-docked .email-reader-actions,
+  .email-window-modal.modal-left-docked .email-reader-actions,
+  .email-window-modal.modal-right-docked .email-reader-actions {
+    width: auto !important;
+    max-width: min(184px, 48%) !important;
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    align-self: flex-start !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-actions-row,
+  #email-lib-modal.modal-right-docked .email-reader-actions-row,
+  .email-reader-tab-modal.modal-left-docked .email-reader-actions-row,
+  .email-reader-tab-modal.modal-right-docked .email-reader-actions-row,
+  .email-window-modal.modal-left-docked .email-reader-actions-row,
+  .email-window-modal.modal-right-docked .email-reader-actions-row {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-actions::-webkit-scrollbar,
+  #email-lib-modal.modal-right-docked .email-reader-actions::-webkit-scrollbar,
+  .email-reader-tab-modal.modal-left-docked .email-reader-actions::-webkit-scrollbar,
+  .email-reader-tab-modal.modal-right-docked .email-reader-actions::-webkit-scrollbar,
+  .email-window-modal.modal-left-docked .email-reader-actions::-webkit-scrollbar,
+  .email-window-modal.modal-right-docked .email-reader-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-actions .memory-toolbar-btn.reader-icon-btn,
+  #email-lib-modal.modal-right-docked .email-reader-actions .memory-toolbar-btn.reader-icon-btn,
+  .email-reader-tab-modal.modal-left-docked .email-reader-actions .memory-toolbar-btn.reader-icon-btn,
+  .email-reader-tab-modal.modal-right-docked .email-reader-actions .memory-toolbar-btn.reader-icon-btn,
+  .email-window-modal.modal-left-docked .email-reader-actions .memory-toolbar-btn.reader-icon-btn,
+  .email-window-modal.modal-right-docked .email-reader-actions .memory-toolbar-btn.reader-icon-btn {
+    width: 40px !important;
+    height: 38px !important;
+    padding: 3px 2px !important;
+  }
+
+  #email-lib-modal.modal-left-docked .reader-btn-label,
+  #email-lib-modal.modal-right-docked .reader-btn-label,
+  .email-reader-tab-modal.modal-left-docked .reader-btn-label,
+  .email-reader-tab-modal.modal-right-docked .reader-btn-label,
+  .email-window-modal.modal-left-docked .reader-btn-label,
+  .email-window-modal.modal-right-docked .reader-btn-label {
+    font-size: 8px !important;
+    line-height: 1 !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-body,
+  #email-lib-modal.modal-right-docked .email-reader-body,
+  .email-reader-tab-modal.modal-left-docked .email-reader-body,
+  .email-reader-tab-modal.modal-right-docked .email-reader-body,
+  .email-window-modal.modal-left-docked .email-reader-body,
+  .email-window-modal.modal-right-docked .email-reader-body {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+    padding: 8px 6px !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-body.html-body :where(img, video, canvas, table, tbody, thead, tfoot, tr, td, th, div, section, article, p, pre, blockquote),
+  #email-lib-modal.modal-right-docked .email-reader-body.html-body :where(img, video, canvas, table, tbody, thead, tfoot, tr, td, th, div, section, article, p, pre, blockquote),
+  .email-reader-tab-modal.modal-left-docked .email-reader-body.html-body :where(img, video, canvas, table, tbody, thead, tfoot, tr, td, th, div, section, article, p, pre, blockquote),
+  .email-reader-tab-modal.modal-right-docked .email-reader-body.html-body :where(img, video, canvas, table, tbody, thead, tfoot, tr, td, th, div, section, article, p, pre, blockquote),
+  .email-window-modal.modal-left-docked .email-reader-body.html-body :where(img, video, canvas, table, tbody, thead, tfoot, tr, td, th, div, section, article, p, pre, blockquote),
+  .email-window-modal.modal-right-docked .email-reader-body.html-body :where(img, video, canvas, table, tbody, thead, tfoot, tr, td, th, div, section, article, p, pre, blockquote) {
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-body.html-body img,
+  #email-lib-modal.modal-right-docked .email-reader-body.html-body img,
+  .email-reader-tab-modal.modal-left-docked .email-reader-body.html-body img,
+  .email-reader-tab-modal.modal-right-docked .email-reader-body.html-body img,
+  .email-window-modal.modal-left-docked .email-reader-body.html-body img,
+  .email-window-modal.modal-right-docked .email-reader-body.html-body img {
+    width: auto !important;
+    height: auto !important;
+    max-width: 100% !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-body.html-body table,
+  #email-lib-modal.modal-right-docked .email-reader-body.html-body table,
+  .email-reader-tab-modal.modal-left-docked .email-reader-body.html-body table,
+  .email-reader-tab-modal.modal-right-docked .email-reader-body.html-body table,
+  .email-window-modal.modal-left-docked .email-reader-body.html-body table,
+  .email-window-modal.modal-right-docked .email-reader-body.html-body table {
+    display: block !important;
+    width: 100% !important;
+    inline-size: 100% !important;
+    min-width: 0 !important;
+    min-inline-size: 0 !important;
+    table-layout: fixed !important;
+    overflow: hidden !important;
+  }
+
+  #email-lib-modal.modal-left-docked .email-reader-body.html-body td,
+  #email-lib-modal.modal-left-docked .email-reader-body.html-body th,
+  #email-lib-modal.modal-right-docked .email-reader-body.html-body td,
+  #email-lib-modal.modal-right-docked .email-reader-body.html-body th,
+  .email-reader-tab-modal.modal-left-docked .email-reader-body.html-body td,
+  .email-reader-tab-modal.modal-left-docked .email-reader-body.html-body th,
+  .email-reader-tab-modal.modal-right-docked .email-reader-body.html-body td,
+  .email-reader-tab-modal.modal-right-docked .email-reader-body.html-body th,
+  .email-window-modal.modal-left-docked .email-reader-body.html-body td,
+  .email-window-modal.modal-left-docked .email-reader-body.html-body th,
+  .email-window-modal.modal-right-docked .email-reader-body.html-body td,
+  .email-window-modal.modal-right-docked .email-reader-body.html-body th {
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+}
 .archive-list {
   margin-top: 8px;
   border-top: 1px solid var(--border);
@@ -16067,6 +17337,12 @@ body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane {
 /* Library tab panels — Chats / Archive / Research / Documents share the
    same toolbar dimensions so the sort dropdown + Select button line up
    identically across tabs. */
+#doclib-modal [data-doclib-panel]:not(.active) {
+  display: none !important;
+}
+#doclib-modal [data-doclib-panel].active {
+  display: flex !important;
+}
 #doclib-panel-chats .memory-sort-select,
 #doclib-panel-archive .memory-sort-select,
 #doclib-panel-research .memory-sort-select,
@@ -16268,7 +17544,7 @@ body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane {
   transition: width 0.22s ease-out, height 0.22s ease-out;
 }
 @media (min-width: 769px) {
-  body:not(.email-doc-split-active) #email-lib-modal:not(.email-lib-fullscreen):not(.modal-left-docked):not(.modal-right-docked) .modal-content {
+  body:not(.email-doc-split-active) #email-lib-modal:not(.email-lib-fullscreen):not(.modal-left-docked):not(.modal-right-docked):not(.modal-top-docked):not(.modal-bottom-docked) .modal-content {
     min-height: min(560px, 85vh);
   }
 }
@@ -16358,7 +17634,7 @@ body.right-dock-active:not(.email-doc-split-active) .doc-editor-pane {
 /* Individual email reader window — fullscreen mode (drag-to-top snap or
    double-click header). Same recipe as the library modal: pin to viewport
    edges and let the inner body absorb the remaining height. */
-body:not(.email-doc-split-active) .email-window-modal.email-window-fullscreen .modal-content {
+body:not(.email-doc-split-active) .email-window-modal.email-window-fullscreen:not(.modal-left-docked):not(.modal-right-docked):not(.modal-top-docked):not(.modal-bottom-docked) .modal-content {
   position: fixed !important;
   inset: 0 !important;
   left: 0 !important;
@@ -16383,7 +17659,7 @@ body:not(.email-doc-split-active) .email-window-modal.email-window-fullscreen .e
    Leaves whichever navigation strip is currently visible on the left
    (the wide sidebar OR the icon rail — they're mutually exclusive, so
    one of the two CSS vars is 0 at any given time, set by init.js). */
-body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.modal-right-docked) .modal-content {
+body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.modal-right-docked):not(.modal-left-docked):not(.modal-top-docked):not(.modal-bottom-docked) .modal-content {
   position: fixed !important;
   top: 0 !important;
   left: calc(var(--icon-rail-w, 48px) + var(--sidebar-w, 0px)) !important;
@@ -16395,6 +17671,28 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
   max-height: 100vh !important;
   border-radius: 0 !important;
   transform: none !important;
+}
+#doclib-modal.modal-full-expanded.doclib-fullscreen:not(.modal-right-docked):not(.modal-left-docked):not(.modal-top-docked):not(.modal-bottom-docked) .doclib-modal-content {
+  position: fixed !important;
+  top: 0 !important;
+  left: calc(var(--icon-rail-w, 48px) + var(--sidebar-w, 0px)) !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  transform: none !important;
+}
+body.hamburger-right #doclib-modal.modal-full-expanded.doclib-fullscreen:not(.modal-right-docked):not(.modal-left-docked):not(.modal-top-docked):not(.modal-bottom-docked) .doclib-modal-content {
+  left: 0 !important;
+  right: calc(var(--icon-rail-w, 48px) + var(--sidebar-w, 0px)) !important;
+}
+body.hamburger-right:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.modal-right-docked):not(.modal-left-docked):not(.modal-top-docked):not(.modal-bottom-docked) .modal-content {
+  left: 0 !important;
+  right: calc(var(--icon-rail-w, 48px) + var(--sidebar-w, 0px)) !important;
 }
 /* Mobile: the /email route adds .email-lib-fullscreen, but the desktop full-
    bleed rule above squares off the corners and offsets the email by the icon
@@ -16433,13 +17731,21 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
 }
 @media (max-width: 768px) {
   /* Mobile email modal sizing — keep in sync with the rule earlier in the
-     file. 75dvh tall always so flex children (the expanded email reader)
-     have a real height to grow into. */
-  #email-lib-modal .modal-content {
-    max-height: 90dvh !important;
-    max-height: 90vh !important;
-    height: 90dvh !important;
-    height: 90vh !important;
+     file. Portrait email should cover the page instead of leaving chat
+     visible above the inbox. */
+  #email-lib-modal .modal-content,
+  .email-reader-tab-modal .modal-content,
+  .email-window-modal .modal-content {
+    max-height: 100dvh !important;
+    max-height: 100vh !important;
+    height: 100dvh !important;
+    height: 100vh !important;
+  }
+  #email-lib-modal,
+  .email-reader-tab-modal,
+  .email-window-modal {
+    padding-top: 0 !important;
+    align-items: stretch !important;
   }
   /* Inner panes grow to fill the modal-content — without flex:1 on the
      body, the expanded email reader sits in a tiny box because there's
@@ -17895,6 +19201,29 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
 .gallery-modal-content .modal-header h4 {
   font-size: 1rem;
 }
+@media (max-width: 768px) {
+  #gallery-modal .gallery-modal-content {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100vh !important;
+    max-height: 100dvh !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
+  }
+  #gallery-modal .modal-header {
+    flex-shrink: 0;
+  }
+  #gallery-modal .modal-body {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  #gallery-modal .modal-minimize-btn {
+    display: inline-flex !important;
+  }
+}
 .gallery-stats {
   font-size: 10px;
   color: color-mix(in srgb, var(--fg) 50%, transparent);
@@ -17905,7 +19234,15 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
   gap: 6px;
   margin-bottom: 4px;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.gallery-toolbar::-webkit-scrollbar { display: none; }
 .gallery-toolbar-break { display: none; }
 /* Search input + its "↵ enter to tag" hint live in a relative wrapper that
    carries the 2px down-shift, so input and hint move together. */
@@ -17955,6 +19292,87 @@ body:not(.email-doc-split-active) #email-lib-modal.email-lib-fullscreen:not(.mod
   font: inherit;
   font-size: 11px;
   cursor: pointer;
+}
+
+/* Docked Gallery can be narrow even in landscape, so it needs the same
+   self-scrolling toolbar behavior as phone portrait instead of the desktop
+   flex row. */
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-toolbar {
+  flex-wrap: nowrap;
+  gap: 10px;
+  padding: 0 10px 6px 2px;
+  margin: 0 0 6px;
+}
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-search-wrap {
+  flex: 0 0 min(220px, 42vw);
+  min-width: 150px;
+  max-width: 240px;
+}
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-search {
+  padding-right: 8px;
+}
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-search-enter-hint {
+  display: none;
+}
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-model-filter,
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-sort {
+  flex: 0 0 auto;
+  max-width: none;
+  position: relative;
+  top: 2px;
+}
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-model-filter {
+  width: clamp(150px, 24vw, 260px);
+}
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-sort {
+  width: 118px;
+}
+#gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) .gallery-toolbar .gallery-select-btn {
+  flex: 0 0 auto;
+  min-width: 68px;
+  order: 0;
+  margin-left: 0;
+}
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+  #gallery-modal.modal-full-expanded .gallery-toolbar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 0 18px 6px 2px;
+    margin: 0 0 6px;
+    box-sizing: border-box;
+  }
+  #gallery-modal.modal-full-expanded .gallery-search-wrap {
+    flex: 0 0 clamp(190px, 28vw, 240px);
+    min-width: 190px;
+    max-width: 240px;
+  }
+  #gallery-modal.modal-full-expanded .gallery-search {
+    padding-right: 8px;
+  }
+  #gallery-modal.modal-full-expanded .gallery-search-enter-hint {
+    display: none;
+  }
+  #gallery-modal.modal-full-expanded .gallery-model-filter,
+  #gallery-modal.modal-full-expanded .gallery-sort {
+    flex: 0 0 auto;
+    max-width: none;
+    position: relative;
+    top: 2px;
+  }
+  #gallery-modal.modal-full-expanded .gallery-model-filter {
+    width: clamp(140px, 20vw, 180px);
+  }
+  #gallery-modal.modal-full-expanded .gallery-sort {
+    width: clamp(88px, 10vw, 96px);
+  }
+  #gallery-modal.modal-full-expanded .gallery-toolbar .gallery-select-btn {
+    flex: 0 0 auto;
+    min-width: 62px;
+    order: 0;
+    margin-left: 0;
+    padding: 6px 8px 8px;
+    font-size: 10px;
+  }
 }
 .gallery-tag-chips {
   display: flex;
@@ -18848,15 +20266,19 @@ body.gallery-selecting .gallery-dl-btn,
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
     gap: 6px;
   }
-  /* Single-row toolbar on mobile: search + Sources + Recent (sort) all share
-     one row. The search bar shrinks so the dropdowns fit beside it. */
+  /* Single-row toolbar on mobile: the row owns its sideways scroll so
+     Search / Sources / Sort / Select keep usable tap widths without
+     widening or clipping the gallery panel. */
   .gallery-toolbar {
     flex-wrap: nowrap;
-    gap: 4px;
+    gap: 10px;
+    padding: 0 10px 6px 2px;
+    margin: 0 0 6px;
   }
   .gallery-search-wrap {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 0 0 min(220px, 54vw);
+    min-width: 150px;
+    max-width: 260px;
   }
   .gallery-search {
     /* Drop the desktop right-padding reserved for the "enter to tag" hint —
@@ -18869,8 +20291,7 @@ body.gallery-selecting .gallery-dl-btn,
   .gallery-model-filter,
   .gallery-sort {
     flex: 0 0 auto;
-    /* Cap each dropdown so search keeps a usable amount of width. */
-    max-width: 100px;
+    max-width: none;
     font-size: 11px;
     padding: 4px 6px;
     /* Nudge down 2px to baseline with the search input (which carries a
@@ -18878,14 +20299,19 @@ body.gallery-selecting .gallery-dl-btn,
     position: relative;
     top: 2px;
   }
-  .gallery-select-btn {
+  .gallery-model-filter {
+    width: clamp(118px, 34vw, 170px);
+  }
+  .gallery-sort {
+    width: clamp(102px, 28vw, 132px);
+  }
+  .gallery-toolbar .gallery-select-btn {
     padding: 6px 8px 8px;
-    font-size: 9px;
-    flex-shrink: 0;
-    /* Push Select to the far right of the single-row toolbar, regardless
-       of its DOM position (sits between search and the dropdowns). */
-    order: 99;
-    margin-left: auto;
+    font-size: 10px;
+    flex: 0 0 auto;
+    min-width: 68px;
+    order: 0;
+    margin-left: 0;
   }
   /* Tabs scroll horizontally rather than wrapping when narrow. */
   .gallery-tabs {
@@ -23144,6 +24570,64 @@ body.gallery-selecting .gallery-dl-btn,
   .hwfit-preset-model { display: none; }
 }
 
+@container (max-width: 380px) {
+  #cookbook-modal .cookbook-dl-input {
+    flex-wrap: wrap;
+  }
+  #cookbook-modal .cookbook-dl-repo,
+  #cookbook-modal .cookbook-dl-btn {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  #cookbook-modal .cookbook-dl-btn {
+    justify-content: center;
+    width: 100%;
+  }
+  #cookbook-modal .hwfit-toolbar {
+    gap: 6px;
+  }
+  #cookbook-modal .hwfit-toolbar .hwfit-search,
+  #cookbook-modal .hwfit-ctx-control,
+  #cookbook-modal .hwfit-toolbar .hwfit-host,
+  #cookbook-modal .hwfit-env-row .hwfit-envpath {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
+  }
+  #cookbook-modal .hwfit-ctx-control input[type="range"] {
+    flex: 1 1 auto;
+    min-width: 64px;
+    width: auto;
+  }
+  #cookbook-modal .hwfit-c-ctx,
+  #cookbook-modal .hwfit-c-speed,
+  #cookbook-modal .hwfit-c-mode {
+    display: none;
+  }
+  #cookbook-modal .hwfit-row,
+  #cookbook-modal .hwfit-header {
+    gap: 4px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  #cookbook-modal .hwfit-fit {
+    width: 44px;
+  }
+  #cookbook-modal .hwfit-c-score {
+    width: 34px;
+  }
+  #cookbook-modal .hwfit-panel-fields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #cookbook-modal .hwfit-panel-fields input[type="text"] {
+    width: 100%;
+  }
+  #cookbook-modal .hwfit-preset-model {
+    display: none;
+  }
+}
+
 /* ===== Settings Modal Layout ===== */
 .settings-modal-content {
   width: min(720px, 92vw);
@@ -23197,6 +24681,13 @@ body.gallery-selecting .gallery-dl-btn,
 .settings-modal-content[style*="height"] .settings-sidebar,
 #settings-modal.modal-right-docked .settings-sidebar {
   min-height: 0;
+}
+
+.settings-modal-content[style*="height"] .settings-sidebar,
+#settings-modal.modal-top-docked .settings-sidebar,
+#settings-modal.modal-bottom-docked .settings-sidebar {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .settings-sidebar {
@@ -24792,16 +26283,28 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   backdrop-filter: none !important;
 }
 .sort-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   cursor: pointer;
-  padding: 6px 8px 6px 6px !important;
+  padding: 6px 8px !important;
   font-size: 11px !important;
   border-radius: 6px !important;
   border-bottom: none !important;
   white-space: nowrap;
-  transition: background 0.1s;
+  color: color-mix(in srgb, var(--fg) 74%, transparent);
+  transition: background 0.1s, color 0.1s;
 }
 .sort-dropdown-item:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent) !important;
+  background: color-mix(in srgb, var(--red) 10%, transparent) !important;
+  color: var(--fg);
+}
+.sort-dropdown .sort-option.active {
+  background: color-mix(in srgb, var(--red) 10%, transparent) !important;
+  color: var(--fg);
+}
+.sort-dropdown .sort-check {
+  flex: 0 0 auto;
 }
 .sort-dropdown-sep {
   border-top: 1px solid var(--border);
@@ -25447,6 +26950,45 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
 /* Narrow modal tab strips should stay on one row. Resized docked windows can
    be much narrower than the viewport, so this cannot live only in mobile media
    queries. */
+.cookbook-tabs-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+.cookbook-tabs-row .cookbook-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.cookbook-unload-all-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  color: color-mix(in srgb, var(--fg) 72%, transparent);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.12s, border-color 0.12s, background 0.12s, opacity 0.12s;
+}
+.cookbook-unload-all-btn:hover {
+  color: var(--warn, #f0ad4e);
+  border-color: var(--warn, #f0ad4e);
+  background: color-mix(in srgb, var(--warn, #f0ad4e) 8%, transparent);
+}
+.cookbook-unload-all-btn:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
 .cookbook-tabs,
 .memory-tabs,
 .admin-tabs,
@@ -25492,7 +27034,7 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   gap: 6px;
 }
 
-@container (max-width: 360px) {
+@container (max-width: 380px) {
   .cookbook-tab:has(svg),
   .memory-tab:has(svg),
   .admin-tab:has(svg),
@@ -25965,6 +27507,7 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
      the canvas doesn't slide the whole page. */
   overscroll-behavior: contain;
   touch-action: pan-y;
+  --ge-bottom-gesture-reserve: 36px;
 }
 /* Pin the topbar to the top of the editor so its action buttons remain
    visible if the gallery modal body itself ends up scrolling. */
@@ -26070,6 +27613,15 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   height: 16px;
   background: var(--border);
   margin: 0 4px;
+}
+.ge-icon-only-btn {
+  width: 28px;
+  min-width: 28px;
+  padding-left: 0;
+  padding-right: 0;
+}
+.ge-icon-only-btn svg {
+  display: block;
 }
 
 /* Editor body (toolbar + canvas + panel) */
@@ -26880,6 +28432,156 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.ge-inpaint-progress {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  z-index: 10020;
+  width: min(520px, calc(100vw - 28px));
+  transform: translateX(-50%);
+  padding: 10px 12px 11px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 48%, var(--border));
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--panel) 96%, var(--accent, var(--red)) 4%),
+      color-mix(in srgb, var(--bg) 94%, var(--panel)));
+  color: var(--fg);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.45),
+    0 0 0 1px color-mix(in srgb, var(--bg) 76%, transparent);
+  pointer-events: auto;
+}
+.ge-inpaint-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ge-inpaint-progress-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent, var(--red));
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent, var(--red)) 16%, transparent);
+  flex: 0 0 auto;
+  animation: geInpaintProgressPulse 1.1s ease-in-out infinite;
+}
+.ge-inpaint-progress-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.2;
+  color: color-mix(in srgb, var(--fg) 90%, var(--accent, var(--red)));
+}
+.ge-inpaint-progress-elapsed {
+  flex: 0 0 auto;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ge-inpaint-progress-status {
+  margin-top: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--accent, var(--red));
+}
+.ge-inpaint-progress-detail {
+  min-height: 14px;
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ge-inpaint-progress-bar {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.ge-inpaint-progress-fill {
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--accent, var(--red)) 72%, var(--fg)),
+    var(--accent, var(--red)));
+  transition: width 0.22s ease;
+}
+.ge-inpaint-progress-list {
+  max-height: 92px;
+  margin-top: 8px;
+  padding-right: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent, var(--red)) 60%, transparent) transparent;
+}
+.ge-inpaint-progress-row {
+  display: grid;
+  grid-template-columns: minmax(92px, auto) minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+  font-size: 10px;
+  line-height: 1.25;
+}
+.ge-inpaint-progress-row:first-child { border-top: 0; }
+.ge-inpaint-progress-row-label {
+  color: color-mix(in srgb, var(--fg) 78%, var(--accent, var(--red)));
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ge-inpaint-progress-row-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+.ge-inpaint-progress.is-complete .ge-inpaint-progress-dot {
+  animation: none;
+  background: color-mix(in srgb, var(--accent, var(--red)) 72%, #fff);
+}
+.ge-inpaint-progress.is-error {
+  border-color: color-mix(in srgb, var(--red) 72%, var(--border));
+}
+.ge-inpaint-progress.is-error .ge-inpaint-progress-dot {
+  background: var(--red);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--red) 16%, transparent);
+}
+.ge-inpaint-progress-row.is-error .ge-inpaint-progress-row-label {
+  color: var(--red);
+}
+@keyframes geInpaintProgressPulse {
+  0%, 100% { transform: scale(1); opacity: 0.72; }
+  50% { transform: scale(1.28); opacity: 1; }
+}
+@media (max-width: 700px) {
+  .ge-inpaint-progress {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+    width: min(460px, calc(100vw - 16px));
+    padding: 9px 10px;
+  }
+  .ge-inpaint-progress-list { max-height: 74px; }
+  .ge-inpaint-progress-row {
+    grid-template-columns: minmax(82px, auto) minmax(0, 1fr);
+    gap: 6px;
+  }
 }
 /* Hide the controls wrapper entirely when every tool section inside is
    hidden — otherwise the padding + border draws an empty band above the
@@ -28031,6 +29733,14 @@ details.hwfit-serve-advanced > .hwfit-serve-checks:last-of-type {
   gap: 4px;
   flex-wrap: wrap;
 }
+.ge-rembg-sample-panel {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.ge-rembg-sample-actions .ge-btn {
+  min-width: 0;
+}
 .ge-btn {
   padding: 4px 8px;
   border: 1px solid var(--border);
@@ -28591,6 +30301,9 @@ button .spinner-whirlpool {
   border-bottom: 1px solid var(--border);
   position: relative;
 }
+.ge-layers.ge-layers-attention .ge-layers-header {
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+}
 .ge-layers-title { flex: 1; }
 .ge-layers-grab { display: none; } /* mobile only */
 .ge-layers-merge-wrap { position: relative; display: inline-flex; }
@@ -28665,7 +30378,8 @@ button .spinner-whirlpool {
      rather than pushing the whole panel arbitrarily tall. */
   max-height: 320px;
   overflow-y: auto;
-  padding: 0;
+  padding: 0 0 var(--ge-bottom-gesture-reserve, 36px);
+  scroll-padding-bottom: var(--ge-bottom-gesture-reserve, 36px);
 }
 .ge-layer-item {
   display: flex;
@@ -29028,6 +30742,244 @@ button .spinner-whirlpool {
   border: 1px solid var(--border);
   border-radius: 4px;
 }
+.ge-inpaint-model-row #ge-ai-inpaint.ge-model-native-select {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  flex: 0 0 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.ge-inpaint-model-picker {
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+}
+.ge-inpaint-model-picker-btn {
+  width: 100%;
+  min-height: 42px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 1px 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--fg) 5%, transparent),
+      color-mix(in srgb, var(--bg) 92%, transparent));
+  color: var(--fg);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  touch-action: manipulation;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.ge-inpaint-model-picker-btn:hover,
+.ge-inpaint-model-picker-btn[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 70%, var(--border));
+  background: color-mix(in srgb, var(--accent, var(--red)) 10%, var(--bg));
+}
+.ge-inpaint-model-picker-btn[aria-expanded="true"] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, var(--red)) 28%, transparent);
+}
+.ge-inpaint-model-picker-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.ge-inpaint-model-picker-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  line-height: 1.2;
+  color: var(--fg-muted);
+}
+.ge-inpaint-model-picker-chevron {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--fg-muted);
+  font-size: 12px;
+  line-height: 1;
+  transform: scaleX(1.25);
+}
+.ge-inpaint-model-picker-btn[aria-expanded="true"] .ge-inpaint-model-picker-chevron {
+  transform: scaleX(1.25) rotate(180deg);
+}
+.ge-inpaint-model-picker-menu {
+  position: fixed;
+  z-index: 10008;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 260px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 42%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 96%, #000);
+  color: var(--fg);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.ge-inpaint-model-picker-menu[hidden] {
+  display: none;
+}
+.ge-inpaint-model-picker-menu.is-loading::after {
+  content: 'Refreshing';
+  position: absolute;
+  top: 12px;
+  right: 44px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  color: var(--accent, var(--red));
+  background: color-mix(in srgb, var(--accent, var(--red)) 12%, transparent);
+}
+.ge-inpaint-model-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  cursor: grab;
+  user-select: none;
+}
+.ge-inpaint-model-picker-head:active {
+  cursor: grabbing;
+}
+.ge-inpaint-model-picker-head strong {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  letter-spacing: 0.01em;
+}
+.ge-inpaint-model-picker-close {
+  flex: 0 0 auto;
+  margin-left: 0;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg-muted);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ge-inpaint-model-picker-close:hover {
+  color: var(--fg);
+  border-color: var(--accent, var(--red));
+}
+.ge-inpaint-model-picker-search {
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  box-sizing: border-box;
+}
+.ge-inpaint-model-picker-search:focus {
+  outline: none;
+  border-color: var(--accent, var(--red));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent, var(--red)) 30%, transparent);
+}
+.ge-inpaint-model-picker-list {
+  min-height: 56px;
+  max-height: inherit;
+  overflow-y: auto;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+.ge-inpaint-model-picker-section {
+  padding: 4px 2px 1px;
+  font-size: 9px;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fg-muted);
+}
+.ge-inpaint-model-option {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.ge-inpaint-model-option:hover,
+.ge-inpaint-model-option.kb-active {
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.ge-inpaint-model-option.is-selected {
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 70%, var(--border));
+  background: color-mix(in srgb, var(--accent, var(--red)) 14%, transparent);
+}
+.ge-inpaint-model-option:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+.ge-inpaint-model-option-action {
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 34%, var(--border));
+  background: color-mix(in srgb, var(--accent, var(--red)) 8%, transparent);
+}
+.ge-inpaint-model-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+.ge-inpaint-model-option-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  line-height: 1.25;
+  color: var(--fg-muted);
+}
+.ge-inpaint-model-picker-empty {
+  padding: 12px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  text-align: center;
+}
 .ge-inpaint-prompt {
   width: 100%; padding: 6px 8px; background: var(--bg); color: var(--fg);
   border: 1px solid var(--border); border-radius: 4px; font-size: 12px;
@@ -29037,12 +30989,58 @@ button .spinner-whirlpool {
 
 /* Responsive: stack on narrow screens */
 @media (max-width: 700px) {
+  .ge-inpaint-model-row {
+    align-items: flex-start;
+  }
+  .ge-inpaint-model-row label {
+    padding-top: 10px;
+  }
+  .ge-inpaint-model-picker-btn {
+    min-height: 46px;
+    padding: 8px 10px;
+  }
+  .ge-inpaint-model-picker-menu {
+    left: 8px !important;
+    right: 8px !important;
+    top: auto !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    width: auto !important;
+    max-height: min(70dvh, 520px) !important;
+    padding: 16px 12px calc(14px + env(safe-area-inset-bottom)) !important;
+    border-radius: 14px 14px 10px 10px;
+    z-index: 10010;
+  }
+  .ge-inpaint-model-picker-menu::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--fg) 28%, transparent);
+  }
+  .ge-inpaint-model-picker-head {
+    padding-top: 6px;
+  }
+  .ge-inpaint-model-picker-search {
+    min-height: 38px;
+    font-size: 13px;
+  }
+  .ge-inpaint-model-option {
+    min-height: 48px;
+    padding: 9px 10px;
+  }
   /* The editor body holds the sidebar | canvas | layers panel; on
      mobile we stack them as toolbar (top) → canvas (middle) → layers
      (bottom). Without this the body stays a flex row and the canvas
      ends up zero-width because the sidebar takes the full width. */
   .ge-editor-body {
     flex-direction: column;
+  }
+  .gallery-editor {
+    --ge-bottom-gesture-reserve: calc(env(safe-area-inset-bottom, 0px) + 48px);
   }
   /* Brush/Size-style rows: stack the label above its slider so the
      slider gets a full row instead of getting smashed against the
@@ -29135,7 +31133,12 @@ button .spinner-whirlpool {
     bottom: 0;
     width: 100%;
     max-height: 70vh;
-    height: 70vh;
+    /* Use `auto` so the panel shrinks when controls are re-parented out
+       (syncControlsPlacement moves .ge-controls to state.container on
+       mobile). The old fixed `height: 70vh` left a huge empty box when
+       controls left, because the transform's `100%` reference stayed at
+       70vh even though the visible content was much smaller. */
+    height: auto;
     background: var(--panel);
     border-left: none;
     border-top: 1px solid var(--border);
@@ -29145,8 +31148,11 @@ button .spinner-whirlpool {
     flex-shrink: 0;
     /* Peek height grows with the layer count up to a cap. JS sets the
        `--peek-height` custom property from _renderLayerPanel(); default
-       fallback is enough for the header + one row. */
-    transform: translateY(calc(100% - var(--peek-height, 110px)));
+       fallback is enough for the header + one row.
+       `100%` here = the panel's actual content height (thanks to height:auto),
+       so the transform shrinks with the panel when controls are dismissed
+       instead of sliding a 70vh ghost box. */
+    transform: translateY(calc(100% - (var(--peek-height, 110px) + var(--ge-bottom-gesture-reserve, 48px))));
     transition: transform 0.22s ease-out;
   }
   .ge-right-panel.expanded {
@@ -29155,7 +31161,7 @@ button .spinner-whirlpool {
   /* Minimized: panel slides almost fully off-screen — only a thin
      handle strip remains visible so the user can swipe back up. */
   .ge-right-panel.minimized {
-    transform: translateY(calc(100% - 24px));
+    transform: translateY(calc(100% - (72px + var(--ge-bottom-gesture-reserve, 48px))));
   }
   .ge-layers-grab {
     display: block !important;
@@ -29177,7 +31183,7 @@ button .spinner-whirlpool {
      the list to the visible peek area so it scrolls properly when there
      are more layers than the peek can show. */
   .ge-right-panel:not(.expanded) .ge-layers-list {
-    max-height: calc(var(--peek-height, 110px) - 52px);
+    max-height: calc(var(--peek-height, 110px) - 52px + var(--ge-bottom-gesture-reserve, 48px));
     -webkit-overflow-scrolling: touch;
   }
   /* Mobile layer-row buttons — bump hit targets up so fingers can
@@ -29565,10 +31571,14 @@ button .spinner-whirlpool {
     background: var(--panel);
     border-radius: 12px 12px 0 0;
     box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
-    max-height: 60vh;
+    max-height: min(60dvh, calc(100dvh - 118px));
     overflow-y: auto;
-    padding: 18px 16px 24px;
+    padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
     gap: 12px;
+    box-sizing: border-box;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
     /* Slide-up entrance animation when the controls become visible. */
     animation: ge-controls-slide-up 0.18s ease-out;
   }
@@ -29595,6 +31605,276 @@ button .spinner-whirlpool {
     /* Smooth slide-out matching the slide-in duration. */
     animation: none;
     transition: transform 0.18s ease-in;
+  }
+}
+
+/* Touch landscape editor: use the short viewport as a real two-pane workspace.
+   The portrait mobile rules turn controls/layers into bottom sheets; in
+   landscape those sheets cover the canvas. Keep tools docked on one half and
+   the actual image on the other half. Docked landscape overrides below collapse
+   the preview side so the dock stays focused on tools. */
+@media (orientation: landscape) and (hover: none),
+       (orientation: landscape) and (pointer: coarse) {
+  #gallery-modal .gallery-modal-content:has(#gallery-editor-container[style*="flex"]) {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    max-height: 100vh !important;
+    max-height: 100dvh !important;
+    overflow: hidden !important;
+  }
+
+  #gallery-modal .gallery-modal-content:has(#gallery-editor-container[style*="flex"]) .modal-header,
+  #gallery-modal .gallery-modal-content:has(#gallery-editor-container[style*="flex"]) .gallery-tabs {
+    flex: 0 0 auto;
+  }
+
+  #gallery-modal .gallery-modal-content:has(#gallery-editor-container[style*="flex"]) .modal-body {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    overscroll-behavior: contain;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] {
+    flex: 1 1 0 !important;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"].gallery-editor {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden !important;
+    padding-bottom: 0 !important;
+    touch-action: manipulation;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-editor-body {
+    order: 1;
+    display: flex;
+    flex: 1 1 0 !important;
+    flex-direction: row !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    border-top: 1px solid var(--border);
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-topbar {
+    order: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-topbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-topbar-left,
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-topbar-right {
+    flex: 0 0 auto;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-toolbar {
+    order: 0;
+    position: static;
+    flex: 0 0 52px;
+    width: 52px;
+    height: auto;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-tool-sep {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+    margin: 4px 0;
+    padding: 0;
+    width: auto;
+    height: 1px;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-tool-btn {
+    width: 48px;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-right-panel {
+    order: 1;
+    position: static !important;
+    inset: auto !important;
+    flex: 0 0 calc(50% - 26px) !important;
+    width: auto !important;
+    min-width: 148px;
+    max-width: calc(50% - 26px);
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0;
+    transform: none !important;
+    transition: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    background: var(--panel);
+    border-left: 0 !important;
+    border-right: 1px solid var(--border);
+    border-top: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-right-panel.expanded,
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-right-panel.minimized {
+    transform: none !important;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-controls {
+    position: static !important;
+    inset: auto !important;
+    width: auto !important;
+    max-height: none !important;
+    overflow: visible;
+    overscroll-behavior: auto;
+    -webkit-overflow-scrolling: auto;
+    touch-action: auto;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    border-top: 0 !important;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px 10px !important;
+    gap: 8px;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-controls::before {
+    content: none !important;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-controls.dismissed {
+    transform: none !important;
+    pointer-events: auto !important;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-layers-list {
+    max-height: none !important;
+    overflow: visible !important;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-canvas-area {
+    order: 2;
+    display: flex !important;
+    flex: 1 1 50% !important;
+    min-width: 0;
+    min-height: 0 !important;
+    height: 100%;
+    max-height: none !important;
+    overflow: auto;
+    border-left: 0;
+  }
+
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-panel-resize,
+  #gallery-modal #gallery-editor-container[style*="flex"] .ge-layers-grab {
+    display: none !important;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-canvas-area {
+    display: none !important;
+    flex: 0 0 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    border: 0 !important;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-right-panel {
+    flex: 1 1 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    overscroll-behavior: contain;
+    border-right: 0 !important;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-topbar {
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-topbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-topbar-left,
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-topbar-right {
+    flex: 0 0 auto;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-controls {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    scroll-margin-top: 0;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-layers {
+    flex: 0 0 auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-layers-list {
+    max-height: none !important;
+    overflow: visible !important;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-control-row {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-control-row input[type="range"],
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-control-row input[type="text"],
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-control-row select,
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-inpaint-prompt {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-actions {
+    flex-wrap: wrap;
+  }
+
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-image-menu,
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-filter-menu,
+  #gallery-modal:is(.modal-left-docked, .modal-right-docked):not(.modal-full-expanded) #gallery-editor-container[style*="flex"] .ge-save-menu {
+    max-width: min(320px, calc(100vw - 24px));
+    max-height: min(72vh, 420px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
@@ -30730,49 +33010,49 @@ button .spinner-whirlpool {
   }
 }
 .email-reader-body.html-body table { max-width: 100%; border-collapse: collapse; }
-/* Gmail Drive chips arrive with inline width/height/border/padding from
-   Gmail's composer (border:1px solid #ddd, white-ish bg assumed). On a
-   dark theme that reads as a near-invisible white box. Override with a
-   theme-aware chip surface so the filename + icon stay visible. */
-.email-reader-body .gmail_chip,
-.email-reader-body .gmail_drive_chip {
+.email-card-reader.email-reader-fit-page {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.email-card-reader.email-reader-fit-page .email-reader-body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.email-card-reader.email-reader-fit-page .email-reader-body.html-body,
+.email-card-reader.email-reader-fit-page .email-reader-body.html-body :where(div, section, article, p, blockquote, pre, table, tbody, thead, tfoot, tr, td, th, img, video, canvas),
+.email-card-reader.email-reader-fit-page .email-bubble-body,
+.email-card-reader.email-reader-fit-page .email-bubble-body :where(div, section, article, p, blockquote, pre, table, tbody, thead, tfoot, tr, td, th, img, video, canvas),
+.email-card-reader.email-reader-fit-page .email-thread-turn-body,
+.email-card-reader.email-reader-fit-page .email-thread-turn-body :where(div, section, article, p, blockquote, pre, table, tbody, thead, tfoot, tr, td, th, img, video, canvas) {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+}
+.email-card-reader.email-reader-fit-page .email-reader-body.html-body img,
+.email-card-reader.email-reader-fit-page .email-bubble-body img,
+.email-card-reader.email-reader-fit-page .email-thread-turn-body img {
   width: auto !important;
-  max-width: 100% !important;
   height: auto !important;
-  max-height: none !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px;
-  padding: 6px 10px !important;
-  margin: 6px 0 !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
-}
-.email-reader-body .gmail_chip:hover,
-.email-reader-body .gmail_drive_chip:hover {
-  border-color: color-mix(in srgb, var(--accent, var(--red)) 45%, var(--border)) !important;
-  background: color-mix(in srgb, var(--accent, var(--red)) 6%, transparent);
-}
-.email-reader-body .gmail_chip a,
-.email-reader-body .gmail_drive_chip a {
-  color: var(--accent, var(--red)) !important;
-  display: inline-flex !important;
-  align-items: center;
-  gap: 6px;
   max-width: 100% !important;
 }
-.email-reader-body .gmail_chip a > span,
-.email-reader-body .gmail_drive_chip a > span {
-  color: var(--fg) !important;
-  font-size: 12px;
+.email-card-reader.email-reader-fit-page .email-reader-body.html-body table,
+.email-card-reader.email-reader-fit-page .email-bubble-body table,
+.email-card-reader.email-reader-fit-page .email-thread-turn-body table {
+  display: block !important;
+  width: 100% !important;
+  inline-size: 100% !important;
+  min-width: 0 !important;
+  min-inline-size: 0 !important;
+  table-layout: fixed !important;
+  overflow: hidden !important;
 }
-.email-reader-body .gmail_chip img,
-.email-reader-body .gmail_drive_chip img {
-  width: 16px !important;
-  height: 16px !important;
-  padding-right: 0 !important;
-  filter: none;
+.email-card-reader.email-reader-fit-page .email-reader-body.html-body pre,
+.email-card-reader.email-reader-fit-page .email-bubble-body pre,
+.email-card-reader.email-reader-fit-page .email-thread-turn-body pre {
+  white-space: pre-wrap !important;
 }
 /* Preserve highlights — sender's intent (snark, callouts) gets through, but
    rendered with a theme-aware accent so it stays legible in any theme. The
@@ -33154,8 +35434,62 @@ body.notes-view .chat-container { flex: 1; min-width: 0; }
     display: none !important;
   }
 }
+
+/* Android landscape can be wider than 768px, so pair the mobile Notes
+   JavaScript class with the same full-screen sheet rules used in portrait. */
+body.notes-view.notes-mobile-mode .notes-pane {
+  position: fixed;
+  inset: 0;
+  max-width: 100%;
+  width: 100% !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  z-index: 170;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 14px 14px 0 0;
+  overflow: hidden;
+  animation: sheet-enter 0.25s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: bottom center;
+}
+body.notes-view.notes-mobile-mode .notes-pane-body {
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+body.notes-view.notes-mobile-mode #notes-divider {
+  display: none;
+}
+body.notes-view.notes-mobile-mode .notes-mobile-grabber {
+  display: block;
+  flex-shrink: 0;
+  height: 18px;
+  position: relative;
+  background: var(--bg);
+  touch-action: none;
+  cursor: grab;
+}
+body.notes-view.notes-mobile-mode .notes-mobile-grabber::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 4px;
+  background: var(--fg);
+  opacity: 0.25;
+  border-radius: 2px;
+}
+body.notes-view.notes-mobile-mode .chat-container {
+  display: none;
+}
+body.notes-view.notes-mobile-mode .mobile-new-chat-btn,
+body.notes-view.notes-mobile-mode .hamburger-btn {
+  display: none !important;
+}
+
 /* ── Mobile notes UX ────────────────────────────────────
-   Tiles become read-only previews on touch ≤768px wide.
+   Tiles become read-only previews on phone-sized touch layouts.
    Tap opens a fullscreen overlay where editing happens; long-press
    toggles drag-to-reorder. Wired up in static/js/notes.js. */
 body.notes-mobile-mode .note-card-corner,
@@ -33170,9 +35504,9 @@ body.notes-mobile-mode .note-card-done,
 body.notes-mobile-mode .note-card-actions,
 body.notes-mobile-mode .note-cl-quickadd,
 body.notes-mobile-mode .note-card .note-checkbox-rm,
-/* Panel-fullscreen toggle is redundant on mobile — the panel always
-   fills the viewport already. */
-body.notes-mobile-mode #notes-fullscreen-toggle {
+/* Panel-fullscreen toggle is redundant in portrait mobile sheet mode. Android
+   landscape dock mode must keep it visible, including after rotation. */
+body.notes-mobile-mode:not(.notes-android-dock-mode) #notes-fullscreen-toggle {
   display: none !important;
 }
 
@@ -33309,6 +35643,7 @@ body.notes-drag-mode .note-card-pin svg {
   inset: 0;
   z-index: 10500;
   background: var(--bg);
+  color: var(--fg);
   display: flex;
   flex-direction: column;
   opacity: 0;
@@ -33334,7 +35669,8 @@ body.notes-drag-mode .note-card-pin svg {
   display: flex;
   align-items: center;
   gap: 6px;
-  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--panel) 76%, var(--bg));
+  border-bottom: 1px solid color-mix(in srgb, var(--fg) 12%, var(--border));
 }
 .note-fullscreen-actions {
   margin-left: auto;
@@ -33374,15 +35710,26 @@ body.notes-drag-mode .note-card-pin svg {
   min-height: 0;
   overflow-y: auto;
   padding: 8px 14px 24px;
+  background: var(--bg);
 }
 /* The reused .note-form inside the fullscreen overlay should breathe —
    it was originally sized to slot into a grid cell. */
 .note-fullscreen-body .note-form {
   max-width: 720px;
   margin: 0 auto;
-  border: none;
-  box-shadow: none;
-  background: transparent;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.note-fullscreen-body .note-form.note-color-red,
+.note-fullscreen-body .note-form.note-color-orange,
+.note-fullscreen-body .note-form.note-color-yellow,
+.note-fullscreen-body .note-form.note-color-green,
+.note-fullscreen-body .note-form.note-color-blue,
+.note-fullscreen-body .note-form.note-color-purple {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
 }
 
 /* Bigger touch targets inside the fullscreen overlay. The default form
@@ -33686,14 +36033,18 @@ body.notes-drag-mode .note-card-pin svg {
   pointer-events: auto;
 }
 .notes-pane-backdrop:has(.notes-pane.modal-right-docked),
-.notes-pane-backdrop:has(.notes-pane.modal-left-docked) {
+.notes-pane-backdrop:has(.notes-pane.modal-left-docked),
+.notes-pane-backdrop:has(.notes-pane.modal-top-docked),
+.notes-pane-backdrop:has(.notes-pane.modal-bottom-docked) {
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   pointer-events: none;
 }
 .notes-pane-backdrop:has(.notes-pane.modal-right-docked) .notes-pane,
-.notes-pane-backdrop:has(.notes-pane.modal-left-docked) .notes-pane {
+.notes-pane-backdrop:has(.notes-pane.modal-left-docked) .notes-pane,
+.notes-pane-backdrop:has(.notes-pane.modal-top-docked) .notes-pane,
+.notes-pane-backdrop:has(.notes-pane.modal-bottom-docked) .notes-pane {
   pointer-events: auto;
 }
 .notes-pane-backdrop:has(.notes-pane.notes-window-fullscreen) {
@@ -33733,6 +36084,18 @@ body.notes-drag-mode .note-card-pin svg {
   border-right: 1px solid var(--border);
   border-radius: 0;
   box-shadow: 4px 0 14px rgba(0, 0, 0, 0.18);
+  transition: none !important;
+}
+.notes-pane.modal-top-docked {
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  transition: none !important;
+}
+.notes-pane.modal-bottom-docked {
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.18);
   transition: none !important;
 }
 @keyframes notes-pane-enter {
@@ -33813,6 +36176,55 @@ body.notes-drag-mode .note-card-pin svg {
 .notes-pane-header .doc-action-icon-btn {
   flex-shrink: 0;
 }
+.notes-pane-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  min-width: 0;
+}
+.notes-pane-header-actions .modal-minimize-btn,
+.notes-pane-header-actions .modal-expand-btn {
+  margin-right: 0;
+}
+.notes-pane-header-actions .notes-window-control {
+  width: 28px;
+  height: 28px;
+}
+.notes-close-window-btn:hover {
+  border-color: color-mix(in srgb, #ff5a5a 70%, var(--fg));
+  color: color-mix(in srgb, #ff5a5a 82%, var(--fg));
+}
+.notes-archive-letter {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+.notes-pane.notes-header-tight .notes-header-btn-label,
+.notes-pane.modal-left-docked .notes-header-btn-label,
+.notes-pane.modal-right-docked .notes-header-btn-label {
+  display: none;
+}
+.notes-pane.notes-header-tight .notes-header-text-btn,
+.notes-pane.modal-left-docked .notes-header-text-btn,
+.notes-pane.modal-right-docked .notes-header-text-btn {
+  width: 30px !important;
+  padding: 0 !important;
+}
+.notes-pane.notes-header-tiny #notes-archive-toggle {
+  width: 28px !important;
+}
+.notes-pane.notes-header-tiny #notes-archive-toggle .notes-archive-icon {
+  display: none;
+}
+.notes-pane.notes-header-tiny #notes-archive-toggle .notes-archive-letter {
+  display: inline-flex;
+}
 .notes-pane-header .notes-pane-title {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -33877,6 +36289,7 @@ body.notes-drag-mode .note-card-pin svg {
   /* Mobile header is tight — keep Archive / Toggle View icon-only. */
   .notes-header-btn-label { display: none; }
   .notes-header-text-btn { width: 32px !important; padding: 0 !important; }
+  .notes-pane-header-actions { gap: 5px; }
 }
 .notes-header-btn-label {
   font-size: 11px;
@@ -35704,17 +38117,123 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
   font-style: italic;
 }
 
+.note-card-detail {
+  margin-top: 6px;
+  border: 1px solid color-mix(in srgb, var(--fg) 10%, var(--border));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--panel) 48%, transparent);
+  overflow: hidden;
+}
+.note-card-detail > summary.note-card-detail-summary {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  margin: 0;
+  border: 0;
+  border-bottom: 0;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+  color: color-mix(in srgb, var(--fg) 66%, transparent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.note-card-detail > summary.note-card-detail-summary::before,
+.note-card-detail > summary.note-card-detail-summary::-webkit-details-marker {
+  content: none !important;
+  display: none !important;
+}
+.note-card-detail > summary.note-card-detail-summary:hover {
+  background: color-mix(in srgb, var(--accent, var(--red)) 8%, transparent);
+  color: color-mix(in srgb, var(--fg) 82%, transparent);
+}
+.note-card-detail-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-card-detail-toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: color-mix(in srgb, var(--accent, var(--red)) 78%, var(--fg));
+  font-size: 11px;
+  opacity: 0.8;
+}
+.note-card-detail-chevron {
+  transition: transform 0.16s ease;
+}
+.note-card-detail[open] .note-card-detail-chevron {
+  transform: rotate(180deg);
+}
+.note-card-detail-panel {
+  max-height: 280px;
+  overflow: auto;
+  padding: 9px 10px 10px;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+  background: color-mix(in srgb, var(--bg) 16%, transparent);
+  -webkit-overflow-scrolling: touch;
+}
+.note-card-detail-panel .note-content-preview,
+.note-card-detail-panel .note-checklist-preview,
+.note-card-detail-panel .note-goal-desc {
+  max-height: none;
+}
+.note-card-detail-panel .note-content-preview {
+  cursor: pointer;
+}
+
 .note-content-preview {
   font-size: 12px;
   opacity: 0.6;
   line-height: 1.4;
-  /* Roomy preview: up to ~14 lines. Content is also sliced to 600 chars
-     client-side, so cards still stay reasonable in the list. */
   max-height: 240px;
   overflow: hidden;
   cursor: pointer;
   white-space: pre-wrap;
   word-break: break-word;
+}
+.note-content-preview p,
+.note-goal-desc p {
+  margin: 0 0 0.55em;
+}
+.note-content-preview p:last-child,
+.note-goal-desc p:last-child {
+  margin-bottom: 0;
+}
+.note-content-preview ul,
+.note-content-preview ol,
+.note-goal-desc ul,
+.note-goal-desc ol {
+  margin: 0.25em 0 0.55em;
+  padding-left: 1.25em;
+}
+.note-content-preview blockquote,
+.note-goal-desc blockquote {
+  margin: 0.35em 0 0.55em;
+  padding-left: 0.65em;
+  border-left: 2px solid color-mix(in srgb, var(--accent, var(--red)) 45%, var(--border));
+}
+.note-content-preview a,
+.note-goal-desc a {
+  color: var(--accent, var(--red));
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.note-content-preview mark,
+.note-goal-desc mark {
+  padding: 0 0.16em;
+  border-radius: 3px;
+  color: var(--bg);
+  background: color-mix(in srgb, var(--accent, var(--red)) 78%, #fff);
 }
 
 .note-pin-btn {
@@ -36251,6 +38770,565 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
 }
 .note-form-content:focus { border-color: var(--fg); }
 
+.note-rich-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 172px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--panel) 72%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--fg) 11%, var(--border));
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.note-rich-editor:focus-within {
+  border-color: color-mix(in srgb, var(--fg) 28%, var(--border));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--fg) 6%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.note-rich-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
+  padding: 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  background: color-mix(in srgb, var(--panel) 64%, var(--bg));
+  border-bottom: 1px solid color-mix(in srgb, var(--fg) 12%, var(--border));
+  -webkit-overflow-scrolling: touch;
+}
+.note-rich-ribbon::-webkit-scrollbar { height: 4px; }
+.note-rich-ribbon::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--accent, var(--red)) 45%, transparent);
+  border-radius: 999px;
+}
+.note-rich-style,
+.note-rich-font,
+.note-rich-size,
+.note-rich-color {
+  flex: 0 0 auto;
+  width: 112px;
+  height: 32px;
+  padding: 0 28px 0 10px;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, var(--border));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg) 82%, var(--panel));
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+.note-rich-font { width: 132px; }
+.note-rich-size { width: 88px; }
+.note-rich-color { width: 96px; }
+.note-rich-style:focus,
+.note-rich-font:focus,
+.note-rich-size:focus,
+.note-rich-color:focus {
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 60%, var(--border));
+}
+.note-rich-divider {
+  flex: 0 0 1px;
+  width: 1px;
+  height: 24px;
+  margin: 0 3px;
+  background: color-mix(in srgb, var(--fg) 13%, transparent);
+}
+.note-rich-tool {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: color-mix(in srgb, var(--fg) 88%, transparent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.note-rich-tool:hover,
+.note-rich-tool:focus-visible {
+  background: color-mix(in srgb, var(--accent, var(--red)) 13%, transparent);
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 34%, var(--border));
+  color: var(--accent, var(--red));
+  outline: none;
+}
+.note-rich-tool:active { transform: translateY(1px); }
+.note-rich-tool[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent, var(--red)) 20%, transparent);
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 55%, var(--border));
+  color: var(--accent, var(--red));
+}
+.note-rich-text-glyph {
+  font-size: 15px;
+  letter-spacing: 0;
+}
+.note-rich-underline {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.note-rich-strike {
+  font-weight: 700;
+  text-decoration: line-through;
+}
+.note-rich-highlight {
+  min-width: 17px;
+  min-height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--bg);
+  background: color-mix(in srgb, var(--accent, var(--red)) 76%, #fff);
+  font-weight: 800;
+}
+.note-rich-editor .note-form-content {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 140px;
+  border: 0;
+  border-radius: 0;
+  resize: none;
+  background: transparent;
+  padding: 12px;
+  font-size: 13px;
+}
+.note-rich-editor .note-form-content:focus { border-color: transparent; }
+.note-rich-editor .note-form-content-reader {
+  min-height: 140px;
+  padding: 12px;
+}
+.note-rich-preview {
+  flex: 1 1 auto;
+  min-height: 140px;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 12px;
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+.note-rich-preview p,
+.note-form-content-reader p { margin: 0 0 0.75em; }
+.note-rich-preview h1,
+.note-rich-preview h2,
+.note-rich-preview h3,
+.note-form-content-reader h1,
+.note-form-content-reader h2,
+.note-form-content-reader h3 {
+  margin: 0.15em 0 0.45em;
+  line-height: 1.15;
+  letter-spacing: 0;
+}
+.note-rich-preview h1,
+.note-form-content-reader h1 { font-size: 1.55em; }
+.note-rich-preview h2,
+.note-form-content-reader h2 { font-size: 1.3em; }
+.note-rich-preview h3,
+.note-form-content-reader h3 { font-size: 1.12em; }
+.note-rich-preview ul,
+.note-rich-preview ol,
+.note-form-content-reader ul,
+.note-form-content-reader ol {
+  margin: 0.35em 0 0.8em;
+  padding-left: 1.35em;
+}
+.note-rich-preview blockquote,
+.note-form-content-reader blockquote {
+  margin: 0.5em 0 0.8em;
+  padding: 0.3em 0 0.3em 0.8em;
+  border-left: 3px solid color-mix(in srgb, var(--accent, var(--red)) 55%, var(--border));
+  color: color-mix(in srgb, var(--fg) 82%, var(--accent, var(--red)));
+  background: color-mix(in srgb, var(--accent, var(--red)) 7%, transparent);
+}
+.note-rich-preview code,
+.note-form-content-reader code {
+  padding: 0.12em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg) 10%, transparent);
+}
+.note-rich-preview pre,
+.note-form-content-reader pre {
+  max-width: 100%;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--fg) 12%, var(--border));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg) 88%, #000);
+}
+.note-rich-preview table,
+.note-form-content-reader table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.note-rich-preview mark,
+.note-form-content-reader mark {
+  padding: 0 0.18em;
+  border-radius: 3px;
+  color: var(--bg);
+  background: color-mix(in srgb, var(--accent, var(--red)) 78%, #fff);
+}
+.note-rich-font-sans { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.note-rich-font-inter { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.note-rich-font-system { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.note-rich-font-aptos { font-family: Aptos, "Aptos Display", "Segoe UI", Calibri, system-ui, sans-serif; }
+.note-rich-font-segoe { font-family: "Segoe UI", "Segoe UI Variable", system-ui, -apple-system, sans-serif; }
+.note-rich-font-arial { font-family: Arial, Helvetica, sans-serif; }
+.note-rich-font-helvetica { font-family: Helvetica, Arial, sans-serif; }
+.note-rich-font-roboto { font-family: Roboto, "Droid Sans", "Noto Sans", Arial, sans-serif; }
+.note-rich-font-verdana { font-family: Verdana, Geneva, sans-serif; }
+.note-rich-font-tahoma { font-family: Tahoma, Verdana, sans-serif; }
+.note-rich-font-trebuchet { font-family: "Trebuchet MS", "Lucida Grande", Arial, sans-serif; }
+.note-rich-font-lucida-sans { font-family: "Lucida Sans Unicode", "Lucida Grande", "Lucida Sans", Arial, sans-serif; }
+.note-rich-font-rounded { font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif; }
+.note-rich-font-serif { font-family: Georgia, "Times New Roman", ui-serif, serif; }
+.note-rich-font-georgia { font-family: Georgia, "Times New Roman", ui-serif, serif; }
+.note-rich-font-times { font-family: "Times New Roman", Times, ui-serif, serif; }
+.note-rich-font-garamond { font-family: Garamond, "EB Garamond", "Adobe Garamond Pro", Georgia, serif; }
+.note-rich-font-palatino { font-family: Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif; }
+.note-rich-font-baskerville { font-family: Baskerville, "Libre Baskerville", Georgia, serif; }
+.note-rich-font-cambria { font-family: Cambria, Cochin, Georgia, "Times New Roman", serif; }
+.note-rich-font-didot { font-family: Didot, "Bodoni 72", "Bodoni MT", Georgia, serif; }
+.note-rich-font-bookman { font-family: "Bookman Old Style", Bookman, Georgia, serif; }
+.note-rich-font-mono { font-family: "Fira Code", "Cascadia Code", Consolas, ui-monospace, SFMono-Regular, monospace; }
+.note-rich-font-fira-code { font-family: "Fira Code", "Cascadia Code", Consolas, ui-monospace, SFMono-Regular, monospace; }
+.note-rich-font-cascadia { font-family: "Cascadia Code", "Cascadia Mono", "Fira Code", Consolas, ui-monospace, monospace; }
+.note-rich-font-consolas { font-family: Consolas, "Lucida Console", "Courier New", ui-monospace, monospace; }
+.note-rich-font-courier { font-family: "Courier New", Courier, ui-monospace, monospace; }
+.note-rich-font-sf-mono { font-family: "SF Mono", SFMono-Regular, ui-monospace, "Fira Code", monospace; }
+.note-rich-font-berkeley { font-family: "Berkeley Mono", "SF Mono", "Fira Code", ui-monospace, monospace; }
+.note-rich-font-gohu { font-family: GohuFont, "Fira Code", "Courier New", ui-monospace, monospace; }
+.note-rich-font-hand { font-family: "Comic Sans MS", "Segoe Print", "Bradley Hand", cursive; }
+.note-rich-font-comic { font-family: "Comic Sans MS", "Comic Sans", "Segoe Print", cursive; }
+.note-rich-font-segoe-print { font-family: "Segoe Print", "Comic Sans MS", cursive; }
+.note-rich-font-bradley { font-family: "Bradley Hand", "Bradley Hand ITC", "Segoe Print", cursive; }
+.note-rich-font-lucida-handwriting { font-family: "Lucida Handwriting", "Segoe Script", "Brush Script MT", cursive; }
+.note-rich-font-brush-script { font-family: "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive; }
+.note-rich-font-display { font-family: "Trebuchet MS", "Gill Sans", "Aptos Display", ui-sans-serif, system-ui, sans-serif; font-weight: 700; }
+.note-rich-font-impact { font-family: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif; font-weight: 700; }
+.note-rich-font-copperplate { font-family: Copperplate, "Copperplate Gothic Light", "Copperplate Gothic Bold", fantasy; font-weight: 700; }
+.note-rich-font-futura { font-family: Futura, "Futura PT", "Avenir Next", Avenir, system-ui, sans-serif; }
+.note-rich-font-gill { font-family: "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif; }
+.note-rich-font-optima { font-family: Optima, Candara, "Noto Sans", system-ui, sans-serif; }
+.note-rich-font-rockwell { font-family: Rockwell, "Rockwell Extra Bold", "Courier New", serif; font-weight: 700; }
+.note-rich-font-fantasy { font-family: fantasy, Impact, Copperplate, system-ui; font-weight: 700; }
+.note-rich-size-xs { font-size: 0.78em; }
+.note-rich-size-sm { font-size: 0.9em; }
+.note-rich-size-lg { font-size: 1.18em; }
+.note-rich-size-xl { font-size: 1.38em; }
+.note-rich-size-xxl { font-size: 1.68em; }
+.note-rich-color-accent { color: var(--accent, var(--red)); }
+.note-rich-color-red { color: var(--red); }
+.note-rich-color-orange { color: #d19a66; }
+.note-rich-color-yellow { color: var(--hl-string); }
+.note-rich-color-green { color: #98c379; }
+.note-rich-color-blue { color: var(--hl-function); }
+.note-rich-color-purple { color: var(--hl-keyword); }
+.note-rich-color-muted { color: color-mix(in srgb, var(--fg) 58%, transparent); }
+.note-rich-align-center,
+.note-rich-align-right,
+.note-rich-align-justify {
+  display: block;
+  width: 100%;
+}
+.note-rich-align-center { text-align: center; }
+.note-rich-align-right { text-align: right; }
+.note-rich-align-justify { text-align: justify; }
+.note-rich-preview sup,
+.note-form-content-reader sup {
+  font-size: 0.72em;
+  vertical-align: super;
+  line-height: 0;
+}
+.note-rich-preview sub,
+.note-form-content-reader sub {
+  font-size: 0.72em;
+  vertical-align: sub;
+  line-height: 0;
+}
+.note-rich-preview hr,
+.note-form-content-reader hr {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, var(--fg) 18%, var(--border));
+  margin: 0.9em 0;
+}
+.note-rich-preview-empty {
+  opacity: 0.45;
+  font-style: italic;
+}
+.note-rich-editor.is-read-mode .note-rich-ribbon {
+  display: none;
+}
+.note-rich-editor.is-read-mode {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--fg) 12%, var(--border));
+}
+.note-fullscreen-overlay .note-rich-editor {
+  min-height: 58vh;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--panel) 70%, var(--bg));
+  border-color: color-mix(in srgb, var(--fg) 12%, var(--border));
+}
+.note-fullscreen-overlay .note-rich-editor:focus-within {
+  border-color: color-mix(in srgb, var(--fg) 30%, var(--border));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--fg) 6%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.note-fullscreen-overlay .note-rich-ribbon {
+  min-height: 46px;
+  padding: 6px;
+  background: color-mix(in srgb, var(--panel) 64%, var(--bg));
+  border-bottom-color: color-mix(in srgb, var(--fg) 12%, var(--border));
+}
+.note-fullscreen-overlay .note-rich-tool {
+  width: 36px;
+  height: 34px;
+}
+.note-fullscreen-overlay .note-rich-style {
+  height: 34px;
+  width: 122px;
+}
+.note-fullscreen-overlay .note-rich-font {
+  height: 34px;
+  width: 140px;
+}
+.note-fullscreen-overlay .note-rich-size {
+  height: 34px;
+  width: 92px;
+}
+.note-fullscreen-overlay .note-rich-color {
+  height: 34px;
+  width: 96px;
+}
+.note-fullscreen-overlay .note-rich-editor .note-form-content,
+.note-fullscreen-overlay .note-rich-editor .note-rich-preview,
+.note-fullscreen-overlay .note-rich-editor .note-form-content-reader {
+  min-height: 52vh;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.note-rich-editor {
+  --note-rich-editor-font: inherit;
+  --note-rich-editor-base-size: 13px;
+  --note-rich-editor-scale: 1;
+  --note-rich-editor-color: var(--fg);
+  --note-rich-editor-align: left;
+}
+.note-fullscreen-overlay .note-rich-editor {
+  --note-rich-editor-base-size: 15px;
+}
+.note-rich-editor[data-rich-font="sans"] {
+  --note-rich-editor-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.note-rich-editor[data-rich-font="inter"] {
+  --note-rich-editor-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.note-rich-editor[data-rich-font="system"] {
+  --note-rich-editor-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.note-rich-editor[data-rich-font="aptos"] {
+  --note-rich-editor-font: Aptos, "Aptos Display", "Segoe UI", Calibri, system-ui, sans-serif;
+}
+.note-rich-editor[data-rich-font="segoe"] {
+  --note-rich-editor-font: "Segoe UI", "Segoe UI Variable", system-ui, -apple-system, sans-serif;
+}
+.note-rich-editor[data-rich-font="arial"] {
+  --note-rich-editor-font: Arial, Helvetica, sans-serif;
+}
+.note-rich-editor[data-rich-font="helvetica"] {
+  --note-rich-editor-font: Helvetica, Arial, sans-serif;
+}
+.note-rich-editor[data-rich-font="roboto"] {
+  --note-rich-editor-font: Roboto, "Droid Sans", "Noto Sans", Arial, sans-serif;
+}
+.note-rich-editor[data-rich-font="verdana"] {
+  --note-rich-editor-font: Verdana, Geneva, sans-serif;
+}
+.note-rich-editor[data-rich-font="tahoma"] {
+  --note-rich-editor-font: Tahoma, Verdana, sans-serif;
+}
+.note-rich-editor[data-rich-font="trebuchet"] {
+  --note-rich-editor-font: "Trebuchet MS", "Lucida Grande", Arial, sans-serif;
+}
+.note-rich-editor[data-rich-font="lucida-sans"] {
+  --note-rich-editor-font: "Lucida Sans Unicode", "Lucida Grande", "Lucida Sans", Arial, sans-serif;
+}
+.note-rich-editor[data-rich-font="rounded"] {
+  --note-rich-editor-font: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
+}
+.note-rich-editor[data-rich-font="serif"] {
+  --note-rich-editor-font: Georgia, "Times New Roman", ui-serif, serif;
+}
+.note-rich-editor[data-rich-font="georgia"] {
+  --note-rich-editor-font: Georgia, "Times New Roman", ui-serif, serif;
+}
+.note-rich-editor[data-rich-font="times"] {
+  --note-rich-editor-font: "Times New Roman", Times, ui-serif, serif;
+}
+.note-rich-editor[data-rich-font="garamond"] {
+  --note-rich-editor-font: Garamond, "EB Garamond", "Adobe Garamond Pro", Georgia, serif;
+}
+.note-rich-editor[data-rich-font="palatino"] {
+  --note-rich-editor-font: Palatino, "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+.note-rich-editor[data-rich-font="baskerville"] {
+  --note-rich-editor-font: Baskerville, "Libre Baskerville", Georgia, serif;
+}
+.note-rich-editor[data-rich-font="cambria"] {
+  --note-rich-editor-font: Cambria, Cochin, Georgia, "Times New Roman", serif;
+}
+.note-rich-editor[data-rich-font="didot"] {
+  --note-rich-editor-font: Didot, "Bodoni 72", "Bodoni MT", Georgia, serif;
+}
+.note-rich-editor[data-rich-font="bookman"] {
+  --note-rich-editor-font: "Bookman Old Style", Bookman, Georgia, serif;
+}
+.note-rich-editor[data-rich-font="mono"] {
+  --note-rich-editor-font: "Fira Code", "Cascadia Code", Consolas, ui-monospace, SFMono-Regular, monospace;
+}
+.note-rich-editor[data-rich-font="fira-code"] {
+  --note-rich-editor-font: "Fira Code", "Cascadia Code", Consolas, ui-monospace, SFMono-Regular, monospace;
+}
+.note-rich-editor[data-rich-font="cascadia"] {
+  --note-rich-editor-font: "Cascadia Code", "Cascadia Mono", "Fira Code", Consolas, ui-monospace, monospace;
+}
+.note-rich-editor[data-rich-font="consolas"] {
+  --note-rich-editor-font: Consolas, "Lucida Console", "Courier New", ui-monospace, monospace;
+}
+.note-rich-editor[data-rich-font="courier"] {
+  --note-rich-editor-font: "Courier New", Courier, ui-monospace, monospace;
+}
+.note-rich-editor[data-rich-font="sf-mono"] {
+  --note-rich-editor-font: "SF Mono", SFMono-Regular, ui-monospace, "Fira Code", monospace;
+}
+.note-rich-editor[data-rich-font="berkeley"] {
+  --note-rich-editor-font: "Berkeley Mono", "SF Mono", "Fira Code", ui-monospace, monospace;
+}
+.note-rich-editor[data-rich-font="gohu"] {
+  --note-rich-editor-font: GohuFont, "Fira Code", "Courier New", ui-monospace, monospace;
+}
+.note-rich-editor[data-rich-font="hand"] {
+  --note-rich-editor-font: "Comic Sans MS", "Segoe Print", "Bradley Hand", cursive;
+}
+.note-rich-editor[data-rich-font="comic"] {
+  --note-rich-editor-font: "Comic Sans MS", "Comic Sans", "Segoe Print", cursive;
+}
+.note-rich-editor[data-rich-font="segoe-print"] {
+  --note-rich-editor-font: "Segoe Print", "Comic Sans MS", cursive;
+}
+.note-rich-editor[data-rich-font="bradley"] {
+  --note-rich-editor-font: "Bradley Hand", "Bradley Hand ITC", "Segoe Print", cursive;
+}
+.note-rich-editor[data-rich-font="lucida-handwriting"] {
+  --note-rich-editor-font: "Lucida Handwriting", "Segoe Script", "Brush Script MT", cursive;
+}
+.note-rich-editor[data-rich-font="brush-script"] {
+  --note-rich-editor-font: "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive;
+}
+.note-rich-editor[data-rich-font="display"] {
+  --note-rich-editor-font: "Trebuchet MS", "Gill Sans", "Aptos Display", ui-sans-serif, system-ui, sans-serif;
+}
+.note-rich-editor[data-rich-font="impact"] {
+  --note-rich-editor-font: Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif;
+}
+.note-rich-editor[data-rich-font="copperplate"] {
+  --note-rich-editor-font: Copperplate, "Copperplate Gothic Light", "Copperplate Gothic Bold", fantasy;
+}
+.note-rich-editor[data-rich-font="futura"] {
+  --note-rich-editor-font: Futura, "Futura PT", "Avenir Next", Avenir, system-ui, sans-serif;
+}
+.note-rich-editor[data-rich-font="gill"] {
+  --note-rich-editor-font: "Gill Sans", "Gill Sans MT", Calibri, "Trebuchet MS", sans-serif;
+}
+.note-rich-editor[data-rich-font="optima"] {
+  --note-rich-editor-font: Optima, Candara, "Noto Sans", system-ui, sans-serif;
+}
+.note-rich-editor[data-rich-font="rockwell"] {
+  --note-rich-editor-font: Rockwell, "Rockwell Extra Bold", "Courier New", serif;
+}
+.note-rich-editor[data-rich-font="fantasy"] {
+  --note-rich-editor-font: fantasy, Impact, Copperplate, system-ui;
+}
+.note-rich-editor[data-rich-size="xs"] { --note-rich-editor-scale: 0.78; }
+.note-rich-editor[data-rich-size="sm"] { --note-rich-editor-scale: 0.9; }
+.note-rich-editor[data-rich-size="lg"] { --note-rich-editor-scale: 1.18; }
+.note-rich-editor[data-rich-size="xl"] { --note-rich-editor-scale: 1.38; }
+.note-rich-editor[data-rich-size="xxl"] { --note-rich-editor-scale: 1.68; }
+.note-rich-editor[data-rich-color="accent"] { --note-rich-editor-color: var(--accent, var(--red)); }
+.note-rich-editor[data-rich-color="red"] { --note-rich-editor-color: var(--red); }
+.note-rich-editor[data-rich-color="orange"] { --note-rich-editor-color: #d19a66; }
+.note-rich-editor[data-rich-color="yellow"] { --note-rich-editor-color: var(--hl-string); }
+.note-rich-editor[data-rich-color="green"] { --note-rich-editor-color: #98c379; }
+.note-rich-editor[data-rich-color="blue"] { --note-rich-editor-color: var(--hl-function); }
+.note-rich-editor[data-rich-color="purple"] { --note-rich-editor-color: var(--hl-keyword); }
+.note-rich-editor[data-rich-color="muted"] { --note-rich-editor-color: color-mix(in srgb, var(--fg) 58%, transparent); }
+.note-rich-editor[data-rich-align="center"] { --note-rich-editor-align: center; }
+.note-rich-editor[data-rich-align="right"] { --note-rich-editor-align: right; }
+.note-rich-editor[data-rich-align="justify"] { --note-rich-editor-align: justify; }
+.note-rich-editor .note-form-content,
+.note-rich-editor .note-rich-preview,
+.note-rich-editor .note-form-content-reader {
+  color: var(--note-rich-editor-color);
+  font-family: var(--note-rich-editor-font);
+  font-size: calc(var(--note-rich-editor-base-size) * var(--note-rich-editor-scale));
+  text-align: var(--note-rich-editor-align);
+}
+.note-rich-editor[data-rich-font="display"] .note-form-content,
+.note-rich-editor[data-rich-font="display"] .note-rich-preview,
+.note-rich-editor[data-rich-font="display"] .note-form-content-reader,
+.note-rich-editor[data-rich-font="impact"] .note-form-content,
+.note-rich-editor[data-rich-font="impact"] .note-rich-preview,
+.note-rich-editor[data-rich-font="impact"] .note-form-content-reader,
+.note-rich-editor[data-rich-font="copperplate"] .note-form-content,
+.note-rich-editor[data-rich-font="copperplate"] .note-rich-preview,
+.note-rich-editor[data-rich-font="copperplate"] .note-form-content-reader,
+.note-rich-editor[data-rich-font="rockwell"] .note-form-content,
+.note-rich-editor[data-rich-font="rockwell"] .note-rich-preview,
+.note-rich-editor[data-rich-font="rockwell"] .note-form-content-reader,
+.note-rich-editor[data-rich-font="fantasy"] .note-form-content,
+.note-rich-editor[data-rich-font="fantasy"] .note-rich-preview,
+.note-rich-editor[data-rich-font="fantasy"] .note-form-content-reader {
+  font-weight: 700;
+}
+@media (max-width: 520px) {
+  .note-fullscreen-overlay .note-rich-editor {
+    margin-left: -2px;
+    margin-right: -2px;
+  }
+  .note-fullscreen-overlay .note-rich-ribbon {
+    gap: 3px;
+    padding: 5px;
+  }
+  .note-fullscreen-overlay .note-rich-style {
+    width: 112px;
+  }
+  .note-fullscreen-overlay .note-rich-font {
+    width: 120px;
+  }
+  .note-fullscreen-overlay .note-rich-size {
+    width: 84px;
+  }
+  .note-rich-desktop-only {
+    display: none !important;
+  }
+}
+@media (pointer: coarse) and (max-width: 900px) {
+  .note-rich-desktop-only {
+    display: none !important;
+  }
+}
+
 .note-form-meta {
   display: flex;
   align-items: center;
@@ -36707,6 +39785,32 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
 
 /* ── Calendar ── */
 .cal-modal-content { width:min(680px, 94vw); max-height:88vh; overflow-x:hidden; }
+/* Keep Calendar as a movable window on narrow desktop and touch landscape.
+   Portrait phones still use the shared full-height bottom sheet rules. */
+@media (max-width: 768px) and (hover: hover),
+       (max-width: 768px) and (pointer: fine),
+       (max-width: 768px) and (orientation: landscape) {
+  #calendar-modal:not(.modal-full-expanded):not(.modal-left-docked):not(.modal-right-docked):not(.modal-top-docked):not(.modal-bottom-docked) {
+    align-items: center !important;
+    justify-content: center !important;
+    background: none !important;
+    height: 100% !important;
+    padding: 0 !important;
+    pointer-events: none !important;
+  }
+  #calendar-modal:not(.modal-full-expanded):not(.modal-left-docked):not(.modal-right-docked):not(.modal-top-docked):not(.modal-bottom-docked) .cal-modal-content {
+    width: min(680px, 94vw) !important;
+    max-height: 88vh !important;
+    height: auto !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 10px !important;
+    padding: 10px !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.45) !important;
+    pointer-events: auto !important;
+  }
+}
 /* Was overflow-y:auto with grid + day-detail flowing naturally. Now uses a
    true splitter layout: the body is a flex column that doesn't scroll
    itself; the grid takes the remaining space and scrolls if needed; the
@@ -36714,6 +39818,161 @@ body.notes-mobile-mode.notes-drag-mode .note-card-pin.active {
    --cal-detail-h) and shrinks the grid visually as it grows. */
 #cal-body { display:flex; flex-direction:column; gap:8px; overflow:hidden; padding:0; min-height:0; }
 #cal-body > .cal-grid { flex: 1 1 auto; min-height: 120px; overflow-y: auto; overflow-x: hidden; }
+#calendar-modal.modal-left-docked .cal-modal-content,
+#calendar-modal.modal-right-docked .cal-modal-content,
+#calendar-modal.modal-top-docked .cal-modal-content,
+#calendar-modal.modal-bottom-docked .cal-modal-content,
+#calendar-modal.modal-full-expanded .cal-modal-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#calendar-modal.modal-left-docked .modal-header,
+#calendar-modal.modal-right-docked .modal-header,
+#calendar-modal.modal-top-docked .modal-header,
+#calendar-modal.modal-bottom-docked .modal-header,
+#calendar-modal.modal-full-expanded .modal-header {
+  flex: 0 0 auto;
+}
+#calendar-modal.modal-left-docked #cal-body,
+#calendar-modal.modal-right-docked #cal-body,
+#calendar-modal.modal-top-docked #cal-body,
+#calendar-modal.modal-bottom-docked #cal-body,
+#calendar-modal.modal-full-expanded #cal-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#calendar-modal.modal-left-docked #cal-body.cal-form-mode,
+#calendar-modal.modal-right-docked #cal-body.cal-form-mode,
+#calendar-modal.modal-top-docked #cal-body.cal-form-mode,
+#calendar-modal.modal-bottom-docked #cal-body.cal-form-mode,
+#calendar-modal.modal-full-expanded #cal-body.cal-form-mode {
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#calendar-modal #cal-body.cal-form-mode > .cal-form {
+  flex: 0 0 auto;
+}
+@media (orientation: landscape) {
+  #calendar-modal.modal-left-docked #cal-body,
+  #calendar-modal.modal-right-docked #cal-body,
+  #calendar-modal.modal-full-expanded #cal-body {
+    gap: 4px;
+  }
+  #calendar-modal.modal-left-docked #cal-body > .cal-grid,
+  #calendar-modal.modal-right-docked #cal-body > .cal-grid,
+  #calendar-modal.modal-full-expanded #cal-body > .cal-grid,
+  #calendar-modal.modal-left-docked #cal-body > .cal-wk-wrap,
+  #calendar-modal.modal-right-docked #cal-body > .cal-wk-wrap,
+  #calendar-modal.modal-full-expanded #cal-body > .cal-wk-wrap {
+    min-height: 0;
+    max-height: none;
+  }
+  #calendar-modal.modal-left-docked .cal-toolbar,
+  #calendar-modal.modal-right-docked .cal-toolbar,
+  #calendar-modal.modal-full-expanded .cal-toolbar {
+    gap: 4px;
+    margin-bottom: 0;
+    row-gap: 4px;
+    flex-wrap: nowrap;
+  }
+  #calendar-modal.modal-left-docked .cal-toolbar-nav,
+  #calendar-modal.modal-right-docked .cal-toolbar-nav,
+  #calendar-modal.modal-full-expanded .cal-toolbar-nav {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 3px;
+    min-width: 0;
+  }
+  #calendar-modal.modal-left-docked .cal-toolbar-right,
+  #calendar-modal.modal-right-docked .cal-toolbar-right,
+  #calendar-modal.modal-full-expanded .cal-toolbar-right {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-left: 0;
+    margin-top: 0;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  #calendar-modal.modal-left-docked .cal-toolbar-right::-webkit-scrollbar,
+  #calendar-modal.modal-right-docked .cal-toolbar-right::-webkit-scrollbar,
+  #calendar-modal.modal-full-expanded .cal-toolbar-right::-webkit-scrollbar {
+    display: none;
+  }
+  #calendar-modal.modal-left-docked .cal-title,
+  #calendar-modal.modal-right-docked .cal-title,
+  #calendar-modal.modal-full-expanded .cal-title {
+    max-width: 116px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    height: 22px;
+    line-height: 24px;
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  #calendar-modal.modal-left-docked button.cal-nav,
+  #calendar-modal.modal-right-docked button.cal-nav,
+  #calendar-modal.modal-full-expanded button.cal-nav,
+  #calendar-modal.modal-left-docked .cal-filter-toggle,
+  #calendar-modal.modal-right-docked .cal-filter-toggle,
+  #calendar-modal.modal-full-expanded .cal-filter-toggle {
+    height: 22px;
+    line-height: 20px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+  #calendar-modal.modal-left-docked button.cal-view-btn,
+  #calendar-modal.modal-right-docked button.cal-view-btn,
+  #calendar-modal.modal-full-expanded button.cal-view-btn {
+    height: 22px;
+    padding: 1px 7px;
+    font-size: 10px;
+  }
+  #calendar-modal.modal-left-docked .cal-quickadd-row,
+  #calendar-modal.modal-right-docked .cal-quickadd-row,
+  #calendar-modal.modal-full-expanded .cal-quickadd-row {
+    gap: 6px;
+    margin-bottom: 0;
+    padding: 0 8px;
+    border-radius: 6px;
+  }
+  #calendar-modal.modal-left-docked .cal-quickadd-input,
+  #calendar-modal.modal-right-docked .cal-quickadd-input,
+  #calendar-modal.modal-full-expanded .cal-quickadd-input {
+    height: 20px;
+    font-size: 11px;
+  }
+  #calendar-modal.modal-left-docked .cal-quickadd-hint,
+  #calendar-modal.modal-right-docked .cal-quickadd-hint,
+  #calendar-modal.modal-full-expanded .cal-quickadd-hint {
+    font-size: 11px;
+  }
+  #calendar-modal.modal-left-docked .cal-splitter,
+  #calendar-modal.modal-right-docked .cal-splitter,
+  #calendar-modal.modal-full-expanded .cal-splitter {
+    height: 10px;
+    margin-top: 0;
+  }
+  #calendar-modal.modal-left-docked .cal-splitter-grip,
+  #calendar-modal.modal-right-docked .cal-splitter-grip,
+  #calendar-modal.modal-full-expanded .cal-splitter-grip {
+    height: 2px;
+  }
+  #calendar-modal.modal-left-docked .cal-day-detail,
+  #calendar-modal.modal-right-docked .cal-day-detail,
+  #calendar-modal.modal-full-expanded .cal-day-detail {
+    margin-top: 0;
+    padding-top: 6px;
+  }
+}
 @media (max-width: 768px) {
   /* Let the calendar pane shrink to nothing on mobile so the day-detail
      splitter can be dragged all the way to the top, hiding the calendar
@@ -37686,6 +40945,7 @@ button.cal-view-btn {
   border-top: 1px solid var(--border);
   padding-top: 8px;
   height: var(--cal-detail-h, 240px);
+  box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
   flex-shrink: 0;
@@ -38435,9 +41695,8 @@ button.cal-event-more:hover { opacity:1 !important; }
 .cal-form-bespoke .cal-form-actions { margin-top: 8px; justify-content: flex-end; }
 .cal-form-bespoke .cal-form-row { margin-bottom: 8px; }
 
-/* Location row: input + Apple Maps pin link. Pin only lights up when the
-   field has content; clicking opens maps.apple.com (native Maps app on
-   Apple devices, web fallback elsewhere). All theme vars. */
+/* Location row: input + Google-backed map preview. Pin only lights up when the
+   field has content; clicking opens the in-app map sheet. All theme vars. */
 .cal-loc-row {
   display: flex;
   align-items: stretch;
@@ -38445,10 +41704,13 @@ button.cal-event-more:hover { opacity:1 !important; }
 }
 .cal-loc-row > input { flex: 1; min-width: 0; }
 .cal-loc-map {
+  appearance: none;
+  -webkit-appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 32px;
+  padding: 0;
   flex-shrink: 0;
   border: 1px solid var(--border);
   border-radius: 5px;
@@ -38459,6 +41721,298 @@ button.cal-event-more:hover { opacity:1 !important; }
 }
 .cal-loc-map:hover { background: color-mix(in srgb, var(--accent, var(--red)) 14%, var(--bg)); border-color: var(--accent, var(--red)); }
 .cal-loc-map.is-disabled { opacity: 0.3; pointer-events: none; cursor: default; }
+
+.cal-map-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 18px;
+  background: color-mix(in srgb, #000 48%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.cal-map-sheet {
+  width: min(720px, 100%);
+  max-height: min(720px, calc(100vh - 36px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 24%, var(--border));
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--panel) 96%, var(--accent, var(--red)) 4%), var(--panel));
+  color: var(--fg);
+  box-shadow: 0 18px 44px rgba(0,0,0,0.42);
+}
+.cal-map-grabber {
+  width: 44px;
+  height: 4px;
+  margin: 10px auto 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 28%, transparent);
+}
+.cal-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 12px;
+}
+.cal-map-body {
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 14px;
+}
+.cal-map-title {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cal-map-kicker {
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--accent, var(--red));
+  opacity: 0.9;
+}
+.cal-map-title strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.cal-map-close {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+  color: var(--fg);
+  cursor: pointer;
+}
+.cal-map-search {
+  display: grid;
+  grid-template-columns: 1fr 40px;
+  gap: 8px;
+}
+.cal-map-query {
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.cal-map-query:focus {
+  border-color: var(--accent, var(--red));
+}
+.cal-map-icon-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent, var(--red)) 13%, var(--bg));
+  color: var(--accent, var(--red));
+  cursor: pointer;
+}
+.cal-map-control-row,
+.cal-map-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-map-segment,
+.cal-map-zoom {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  overflow: hidden;
+}
+.cal-map-segment button,
+.cal-map-zoom button {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cal-map-segment button:last-child,
+.cal-map-zoom button:last-child {
+  border-right: 0;
+}
+.cal-map-segment button.is-active {
+  background: color-mix(in srgb, var(--accent, var(--red)) 20%, var(--bg));
+  color: var(--accent, var(--red));
+}
+.cal-map-zoom span {
+  width: 34px;
+  text-align: center;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--fg) 76%, transparent);
+}
+.cal-map-frame-wrap {
+  margin: 0;
+  min-height: 270px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 86%, transparent);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 22% 18%, color-mix(in srgb, var(--accent, var(--red)) 16%, transparent), transparent 30%),
+    color-mix(in srgb, var(--fg) 5%, var(--bg));
+}
+.cal-map-frame {
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+  display: block;
+  border: 0;
+  background: transparent;
+}
+.cal-map-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 3%, transparent);
+}
+.cal-map-section-title {
+  font-size: 10px;
+  color: color-mix(in srgb, var(--fg) 58%, transparent);
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+.cal-map-mode-segment {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.cal-map-mode-segment button {
+  justify-content: center;
+}
+.cal-map-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cal-map-chip,
+.cal-map-link-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.cal-map-chip {
+  min-height: 30px;
+  padding: 0 10px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-map-link-btn {
+  height: 26px;
+  padding: 0 9px;
+  color: var(--accent, var(--red));
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 35%, var(--border));
+}
+.cal-map-chip:active,
+.cal-map-icon-btn:active,
+.cal-map-link-btn:active {
+  background: color-mix(in srgb, var(--accent, var(--red)) 17%, var(--bg));
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 55%, var(--border));
+}
+.cal-map-recent-section[hidden] {
+  display: none;
+}
+.cal-map-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+.cal-map-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.cal-map-btn span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-map-btn-primary {
+  border-color: var(--accent, var(--red));
+  background: var(--accent, var(--red));
+  color: var(--bg);
+}
+.cal-map-btn:not(.cal-map-btn-primary):active,
+.cal-map-close:active,
+.cal-map-segment button:active,
+.cal-map-zoom button:active {
+  background: color-mix(in srgb, var(--accent, var(--red)) 16%, var(--bg));
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 55%, var(--border));
+}
 
 @media (max-width: 520px) {
   .cal-hero-time { font-size: 44px; }
@@ -38486,6 +42040,46 @@ button.cal-event-more:hover { opacity:1 !important; }
     opacity: 1;
     background: color-mix(in srgb, var(--accent, var(--red)) 14%, var(--bg));
     border-color: color-mix(in srgb, var(--accent, var(--red)) 55%, var(--border));
+  }
+  .cal-map-sheet-overlay {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .cal-map-sheet {
+    width: 100%;
+    max-height: calc(100vh - 20px);
+    border-radius: 14px 14px 10px 10px;
+  }
+  .cal-map-body {
+    padding: 0 10px;
+  }
+  .cal-map-control-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .cal-map-segment,
+  .cal-map-zoom {
+    width: 100%;
+  }
+  .cal-map-segment button,
+  .cal-map-zoom button {
+    flex: 1 1 0;
+  }
+  .cal-map-frame-wrap {
+    min-height: 38vh;
+  }
+  .cal-map-head {
+    padding-left: 12px;
+    padding-right: 10px;
+  }
+  .cal-map-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 10px;
+  }
+  .cal-map-btn {
+    height: 42px;
+    padding: 0 8px;
+    font-size: 11px;
   }
 }
 .cal-input { background:color-mix(in srgb, var(--fg) 5%, var(--bg)); border:1px solid var(--border); border-radius:5px; padding:7px 10px; color:var(--fg); font-size:12px; width:100%; box-sizing:border-box; }
@@ -38678,7 +42272,7 @@ body.research-panel-view #research-divider { display:none; }
   border-radius: 6px;
 }
 .research-setting {
-  display:flex; flex-direction:column; flex:1; min-width:90px;
+  display:flex; flex-direction:column; flex:1 1 92px; min-width:90px;
 }
 .research-settings-row .research-setting:nth-last-child(-n + 3) {
   position: relative;
@@ -38689,10 +42283,17 @@ body.research-panel-view #research-divider { display:none; }
   opacity:0.5; margin-bottom:2px;
 }
 .research-setting select {
+  width: 100%;
+  min-width: 0;
   font-size: 11px; padding: 4px 6px;
   background: var(--bg);
   color: var(--fg);
   border: 1px solid var(--border); border-radius: 4px;
+}
+@media (max-width: 600px) {
+  .research-setting {
+    flex-basis: calc(50% - 6px);
+  }
 }
 .research-controls-row {
   display:flex; align-items:center; gap:10px; margin-top:10px;
@@ -39736,13 +43337,13 @@ body.theme-frosted .modal {
    so its content overflowed with nowhere to scroll. Pin it to the full viewport
    (id selector + !important beats the inherited modal-content sizing). */
 @media (max-width: 768px) {
-  /* Bottom-sheet: 90dvh tall (a touch smaller than full-screen) anchored to the
-     bottom, so there's a small gap at the top and it reads as a sheet. The body
-     still scrolls within the bounded height. */
-  #research-overlay { align-items: flex-end !important; justify-content: stretch !important; }
+  /* Full-height mobile sheet, matching Cookbook and the other tool overlays. */
+  #research-overlay { align-items: stretch !important; justify-content: stretch !important; }
   #research-pane {
-    height: 90dvh !important;
-    max-height: 90dvh !important;
+    height: 100dvh !important;
+    height: 100vh !important;
+    max-height: 100dvh !important;
+    max-height: 100vh !important;
     width: 100vw !important;
     max-width: 100vw !important;
     border-radius: 14px 14px 0 0 !important;
@@ -39838,6 +43439,16 @@ body.theme-frosted .modal {
 .research-cat-badge.research-cat-failed { color: #f44336; display: inline-flex; align-items: center; gap: 3px; }
 .research-cat-badge.research-cat-failed svg { width: 10px; height: 10px; }
 .research-job-failnote { font-size: 11px; color: #f44336; opacity: 0.9; margin: 4px 0 6px; line-height: 1.35; }
+.research-provider-warning {
+  margin: -6px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, #f44336 42%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, #f44336 10%, transparent);
+  color: color-mix(in srgb, #f44336 80%, var(--fg));
+  font-size: 12px;
+  line-height: 1.35;
+}
 
 /* Shared popup-menu row feedback. Many small menus use their own item class;
    keep the hover light and consistent instead of giving one action a special
@@ -40306,9 +43917,41 @@ body.theme-frosted .modal {
   align-self: stretch;
   width: auto;
   min-width: 0;
-  margin: 4px 0 8px;
+  margin: 4px 0 6px;
   font-family: var(--mono, monospace);
   font-size: 12px;
+}
+.workspace-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+}
+.workspace-shortcut-btn {
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 88%, var(--fg) 12%);
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.workspace-shortcut-btn:hover,
+.workspace-shortcut-btn.active {
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 62%, var(--border));
+  color: var(--accent, var(--red));
+}
+.workspace-shortcut-btn span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* flex/overflow inherited from base .modal-body; only the padding differs. */
 .workspace-body { padding: 6px 0; }
@@ -40331,120 +43974,491 @@ body.theme-frosted .modal {
 }
 .workspace-up { opacity: 0.7; }
 .workspace-empty { padding: 14px 18px; opacity: 0.5; font-size: 13px; }
+.workspace-status {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--fg-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.workspace-status-error {
+  color: color-mix(in srgb, var(--color-error, var(--red)) 78%, var(--fg));
+}
+.workspace-status-message {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.workspace-retry-btn {
+  min-height: 30px;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent, var(--red)) 58%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg) 88%, var(--accent, var(--red)) 12%);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.workspace-retry-btn:hover {
+  border-color: var(--accent, var(--red));
+  color: var(--accent, var(--red));
+}
 .workspace-footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
   padding: 10px 18px;
   border-top: 1px solid var(--border);
 }
+.workspace-footer .confirm-btn {
+  min-width: 0;
+}
 .workspace-note { margin: 0 0 8px; font-size: 11px; line-height: 1.4; }
 
-/* Real-time Diagnostics Log Terminal UI Styles */
-.settings-system-logs-svg {
-  vertical-align: -2px;
-  margin-right: 5px;
-  opacity: 0.6;
-}
-.settings-system-logs-toggle-sub {
-  margin-bottom: 12px;
-}
-.settings-system-logs-col {
-  gap: 10px;
-}
-.settings-system-logs-controls {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-.settings-system-logs-search {
-  padding: 6px 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 11px;
-  flex: 1;
-  min-width: 140px;
-}
-.settings-system-logs-select {
-  padding: 5px 8px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--fg);
-  font-family: inherit;
-  font-size: 11px;
-  min-width: 90px;
-}
-#log-refresh-btn {
-  height: 27px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px;
-}
-.settings-system-logs-refresh-svg {
-  pointer-events: none;
-}
-.settings-system-logs-autopoll-container {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  user-select: none;
-  margin-left: auto;
-}
-#log-console-container {
-  background: #13151a;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 12px;
-  font-family: Consolas, 'Fira Code', Monaco, 'Courier New', monospace;
-  font-size: 11px;
-  height: 280px;
-  max-height: 280px;
-  overflow-y: auto;
-  white-space: pre-wrap;
-  word-break: break-all;
-  color: #d1d4e0;
-  box-shadow: inset 0 2px 8px rgba(0,0,0,0.5);
-}
-.settings-system-logs-placeholder {
-  color: var(--color-text-dim, #7f8c8d);
-  font-style: italic;
-  font-family: inherit;
-}
-.log-line {
-  margin-bottom: 3px;
-  line-height: 1.4;
-  font-size: 11px;
-  font-family: inherit;
-}
-.log-line-info {
-  color: var(--green, #50fa7b);
-}
-.log-line-warning {
-  color: var(--warn, #f0ad4e);
-}
-.log-line-error {
-  color: var(--red, #e06c75);
-}
-.log-line-debug {
-  color: var(--color-muted, #888);
-}
-.log-line-default {
-  color: var(--fg, #9cdef2);
+@media (max-width: 520px) {
+  .workspace-footer {
+    justify-content: stretch;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .workspace-footer .confirm-btn {
+    flex: 1 1 0;
+    padding-left: 8px;
+    padding-right: 8px;
+    white-space: normal;
+  }
 }
 
-/* The model-comparison grid hard-codes 2-4 equal columns with no phone
-   breakpoint that stacks them, so at 390px two models render ~178px columns and
-   four render ~88px columns. Each column is a full scrolling chat (code blocks,
-   tool output, vote footer), so the text is unreadably over-wrapped and clipped.
-   On phones, stack the panes into a single scrollable column instead. */
-@media (max-width: 768px) {
-  .compare-grid[data-cols] { grid-template-columns: 1fr !important; overflow-y: auto; }
-  .compare-pane { min-height: 60dvh; }
+/* Workspace file editor */
+.workspace-editor-content {
+  width: min(1120px, 96vw);
+  height: min(760px, 86vh);
+  max-height: 86vh;
+  overflow: hidden;
+  padding: 10px;
+}
+.workspace-editor-content .modal-header h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.workspace-editor-content .modal-header h4 svg { flex-shrink: 0; }
+.workspace-editor-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 0 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+.workspace-editor-toolbar .memory-toolbar-btn,
+.workspace-editor-actions .memory-toolbar-btn,
+.workspace-editor-file-actions .memory-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+.workspace-editor-toolbar .memory-toolbar-btn svg,
+.workspace-editor-actions .memory-toolbar-btn svg,
+.workspace-editor-file-actions .memory-toolbar-btn svg {
+  flex-shrink: 0;
+}
+.workspace-editor-root {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+.workspace-editor-root code {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 5px;
+  padding: 3px 7px;
+  background: color-mix(in srgb, var(--bg) 88%, var(--fg) 12%);
+}
+.workspace-editor-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(220px, 310px) minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 10px;
+}
+.workspace-editor-tree,
+.workspace-editor-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 92%, var(--fg) 8%);
+  overflow: hidden;
+}
+.workspace-editor-tree {
+  gap: 8px;
+  padding: 9px;
+}
+.workspace-editor-pathbar {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.workspace-editor-pathbar input {
+  min-width: 0;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 0 8px;
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+}
+.workspace-editor-pathbar input:focus,
+.workspace-editor-filter:focus,
+.workspace-editor-textarea:focus {
+  outline: 1px solid color-mix(in srgb, var(--accent, var(--red)) 62%, transparent);
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 72%, var(--border));
+}
+.workspace-editor-icon-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: color-mix(in srgb, var(--fg) 70%, transparent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.workspace-editor-icon-btn:hover {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+.workspace-editor-icon-btn.danger {
+  color: var(--color-error);
+  border-color: color-mix(in srgb, var(--color-error) 62%, var(--border));
+}
+.workspace-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.workspace-editor-actions .memory-toolbar-btn { flex: 1; }
+.workspace-editor-filter {
+  flex-shrink: 0;
+  width: 100%;
+  min-width: 0;
+}
+.workspace-editor-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 2px;
+}
+.workspace-file-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 5px 4px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--fg);
+  cursor: pointer;
+}
+.workspace-file-row:hover,
+.workspace-file-row.active {
+  border-color: color-mix(in srgb, var(--accent, var(--red)) 38%, var(--border));
+  background: color-mix(in srgb, var(--accent, var(--red)) 9%, transparent);
+}
+.workspace-file-row.is-dir {
+  color: color-mix(in srgb, var(--fg) 90%, var(--accent, var(--red)) 10%);
+}
+.workspace-file-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.78;
+}
+.workspace-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.workspace-file-meta {
+  color: var(--fg-muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.workspace-file-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0.65;
+}
+.workspace-file-row:hover .workspace-file-row-actions,
+.workspace-file-row.active .workspace-file-row-actions {
+  opacity: 1;
+}
+.workspace-file-row-actions .workspace-editor-icon-btn {
+  width: 24px;
+  height: 24px;
+  border-color: color-mix(in srgb, var(--border) 70%, transparent);
+}
+.workspace-editor-empty {
+  padding: 18px 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-style: italic;
+}
+.workspace-editor-filebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+}
+.workspace-editor-filetitle {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto auto;
+  align-items: baseline;
+  gap: 8px;
+}
+.workspace-editor-filetitle strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.workspace-editor-filetitle span {
+  color: var(--fg-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+#workspace-editor-dirty {
+  color: var(--red);
+  border: 1px solid color-mix(in srgb, var(--red) 45%, transparent);
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: 10px;
+}
+.workspace-editor-file-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.workspace-editor-textarea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 12px;
+  font-family: var(--mono, 'Consolas', monospace);
+  font-size: 12px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+.workspace-editor-textarea:disabled {
+  color: var(--fg-muted);
+  background: color-mix(in srgb, var(--bg) 94%, var(--fg) 6%);
+}
+.workspace-editor-footer {
+  flex-shrink: 0;
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  padding-top: 7px;
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+#workspace-editor-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#workspace-editor-status.error { color: var(--color-error); }
+
+.android-connect-modal-content {
+  width: min(520px, calc(100vw - 28px));
+  max-height: min(640px, calc(100vh - 32px));
+}
+.android-connect-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.android-connect-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.android-connect-option {
+  min-height: 78px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg));
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.android-connect-option:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.android-connect-option.primary {
+  border-color: color-mix(in srgb, var(--accent) 68%, var(--border));
+}
+.android-connect-option:disabled {
+  opacity: 0.58;
+  cursor: wait;
+}
+.android-connect-option-title {
+  font-size: 13px;
+  font-weight: 650;
+}
+.android-connect-option-sub {
+  color: var(--fg-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.android-connect-actions {
+  display: flex;
+  justify-content: center;
+  margin: 10px 0 6px;
+}
+.android-disconnect-btn {
+  padding: 6px 16px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--panel) 80%, var(--bg));
+  color: var(--fg-muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.android-disconnect-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+}
+.android-disconnect-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.android-connect-status {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.android-connect-status[data-kind="running"] { color: var(--accent); }
+.android-connect-status[data-kind="ok"] { color: var(--color-success, #7bd88f); }
+.android-connect-status[data-kind="error"] { color: var(--color-error, #ff6b6b); }
+.android-connect-output {
+  min-height: 118px;
+  max-height: 210px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--mono, 'Consolas', monospace);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 760px) {
+  .android-connect-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace-editor-content {
+    width: 96vw;
+    height: 92vh;
+    max-height: 92vh;
+  }
+  .workspace-editor-toolbar {
+    flex-wrap: wrap;
+  }
+  .workspace-editor-root {
+    flex-basis: 100%;
+  }
+  .workspace-editor-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(180px, 34vh) minmax(0, 1fr);
+  }
+  .workspace-editor-filebar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .workspace-editor-filetitle {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .workspace-editor-filetitle #workspace-editor-file-meta {
+    grid-column: 1 / -1;
+  }
+  .workspace-editor-file-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .workspace-file-row {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+  }
+  .workspace-file-meta {
+    display: none;
+  }
+  .workspace-file-row-actions {
+    opacity: 1;
+  }
 }
